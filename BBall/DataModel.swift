@@ -43,3 +43,11 @@ struct Player: Identifiable, Codable {
         self.name = name
     }
 }
+
+struct Settings: Codable {
+    var targetPlaytime: TimeInterval
+
+    init(){
+        targetPlaytime = 120
+    }
+}

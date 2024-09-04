@@ -8,32 +8,50 @@
 import SwiftUI
 
 struct SettingsView: View {
-    @Binding var targetPlaytime: TimeInterval // Binding to the target playtime
+    @ObservedObject var gameManager = GameManager.shared
+    @State private var tempTargetPlaytime: TimeInterval
+    @Environment(\.presentationMode) var presentationMode
+
+    init() {
+        _tempTargetPlaytime = State(initialValue: GameManager.shared.settings.targetPlaytime)
+    }
 
     var body: some View {
-        VStack {
-            Text("Settings")
-                .font(.headline)
-                .padding()
-
-            HStack {
-                Text("Target Playtime (seconds):")
-                TextField("Enter seconds", value: $targetPlaytime, formatter: NumberFormatter())
-                    .textFieldStyle(RoundedBorderTextFieldStyle())
-                    .keyboardType(.numberPad)
-                    .frame(width: 100)
+        NavigationView {
+            Form {
+                Section(header: Text("Game Settings")) {
+                    HStack {
+                        Text("Target Playtime")
+                        Spacer()
+                        TextField("Seconds", value: $tempTargetPlaytime, formatter: NumberFormatter())
+                            .keyboardType(.numberPad)
+                            .multilineTextAlignment(.trailing)
+                            .frame(width: 100)
+                    }
+                }
             }
-            .padding()
-
-            Button("Save") {
-                // Dismiss the settings view
-            }
-            .padding()
+            .navigationTitle("Settings")
+            .navigationBarItems(
+                leading: Button("Cancel") {
+                    presentationMode.wrappedValue.dismiss()
+                },
+                trailing: Button("Save") {
+                    saveSettings()
+                    presentationMode.wrappedValue.dismiss()
+                }
+            )
         }
-        .padding()
+    }
+
+    private func saveSettings() {
+        var newSettings = gameManager.settings
+        newSettings.targetPlaytime = tempTargetPlaytime
+        gameManager.updateSettings(newSettings)
     }
 }
 
-#Preview {
-    SettingsView(targetPlaytime: .constant(10))
+struct SettingsView_Previews: PreviewProvider {
+    static var previews: some View {
+        SettingsView()
+    }
 }

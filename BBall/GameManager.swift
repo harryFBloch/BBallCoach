@@ -6,13 +6,19 @@ class GameManager: ObservableObject {
     
     @Published var games: [GameData] = []
     @Published var players: [Player] = []
+    @Published var settings: Settings
     
     private let gamesKey = "savedGames"
     private let playersKey = "savedPlayers"
+    private let settingsKey = "savedSettings"
     
     private init() {
+        // Initialize settings with a default value
+        self.settings = Settings()
+        
         loadGames()
         loadPlayers()
+        loadSettings()
     }
     
     // MARK: - Game Methods
@@ -89,7 +95,26 @@ class GameManager: ObservableObject {
             }
         }
     }
-
+    
+    private func loadSettings() {
+        if let savedSettings = UserDefaults.standard.data(forKey: settingsKey) {
+            if let decodedSettings = try? JSONDecoder().decode(Settings.self, from: savedSettings) {
+                settings = decodedSettings
+            }
+        }
+    }
+    
+    func saveSettings() {
+        if let encoded = try? JSONEncoder().encode(settings) {
+            UserDefaults.standard.set(encoded, forKey: settingsKey)
+        }
+    }
+    
+    func updateSettings(_ newSettings: Settings) {
+        settings = newSettings
+        saveSettings()
+    }
+    
     func togglePlayerInGame(player: Player, in game: GameData) {
            guard var updatedGame = games.first(where: { $0.id == game.id }) else { return }
            
@@ -107,19 +132,20 @@ class GameManager: ObservableObject {
            saveGames()
        }
     
-    func startStopGame(for game: inout GameData) {
-        if game.isPaused {
-            game.gameStartTime = Date()
-            game.isPaused = false
-        } else if game.gameStartTime != nil {
-            game.totalElapsedTime = currentElapsedTime(for: game)
-            game.gameStartTime = nil
-            game.isPaused = true
-        } else {
-            game.gameStartTime = Date()
-            game.isPaused = false
+    func startStopGame(for gameId: UUID) {
+        if let index = games.firstIndex(where: { $0.id == gameId }) {
+            var game = games[index]
+            if game.isPaused || game.gameStartTime == nil {
+                game.gameStartTime = game.gameStartTime ?? Date()
+                game.isPaused = false
+            } else {
+                updatePlayerTimes(for: &game) // Update player times before pausing
+                game.totalElapsedTime = currentElapsedTime(for: game)
+                game.isPaused = true
+            }
+            games[index] = game
+            objectWillChange.send()
         }
-        updateGame(game)
     }
 
     func startGame(for game: inout GameData) {
@@ -172,36 +198,36 @@ class GameManager: ObservableObject {
         updateGame(game)
     }
 
-    func updatePlayerTimes(for game: GameData) {
+    func updatePlayerTimes(for game: inout GameData) {
         guard !game.isPaused, let startTime = game.gameStartTime else { return }
         
-        var updatedGame = game
         let currentTime = Date()
-        for playerID in updatedGame.selectedPlayerIDs {
-            if let entryTime = updatedGame.playerEntryTimes[playerID] {
+        for playerID in game.selectedPlayerIDs {
+            if let entryTime = game.playerEntryTimes[playerID] {
                 let playTime = currentTime.timeIntervalSince(entryTime)
-                updatedGame.playtimes[playerID, default: 0] += playTime
-                updatedGame.playerEntryTimes[playerID] = currentTime
+                game.playtimes[playerID, default: 0] += playTime
+                game.playerEntryTimes[playerID] = currentTime
             }
         }
-        updatedGame.totalElapsedTime = currentElapsedTime(for: updatedGame)
-        updateGame(updatedGame)
     }
 
-    func togglePlayerSelection(_ player: Player, in game: GameData) {
-        var updatedGame = game
-        if updatedGame.selectedPlayerIDs.contains(player.id) {
-            updatedGame.selectedPlayerIDs.removeAll { $0 == player.id }
-            if let entryTime = updatedGame.playerEntryTimes[player.id] {
-                let playTime = Date().timeIntervalSince(entryTime)
-                updatedGame.playtimes[player.id, default: 0] += playTime
-                updatedGame.playerEntryTimes[player.id] = nil
+    func togglePlayerSelection(_ player: Player, in gameId: UUID) {
+        if let index = games.firstIndex(where: { $0.id == gameId }) {
+            var game = games[index]
+            if game.selectedPlayerIDs.contains(player.id) {
+                game.selectedPlayerIDs.removeAll { $0 == player.id }
+                if let entryTime = game.playerEntryTimes[player.id] {
+                    let playTime = Date().timeIntervalSince(entryTime)
+                    game.playtimes[player.id, default: 0] += playTime
+                    game.playerEntryTimes[player.id] = nil
+                }
+            } else {
+                game.selectedPlayerIDs.append(player.id)
+                game.playerEntryTimes[player.id] = Date()
             }
-        } else {
-            updatedGame.selectedPlayerIDs.append(player.id)
-            updatedGame.playerEntryTimes[player.id] = Date()
+            games[index] = game
+            objectWillChange.send()
         }
-        updateGame(updatedGame)
     }
 
     func currentElapsedTime(for game: GameData) -> TimeInterval {
@@ -220,6 +246,25 @@ class GameManager: ObservableObject {
             return savedTime + Date().timeIntervalSince(entryTime)
         } else {
             return savedTime
+        }
+    }
+
+    func endGame(for game: inout GameData) {
+        game.endTime = Date()
+        game.isPaused = true
+        game.gameStartTime = nil
+        updateGame(game)
+    }
+    
+    func updateGameTime(for gameId: UUID) {
+        if let index = games.firstIndex(where: { $0.id == gameId }) {
+            var game = games[index]
+            if !game.isPaused && game.gameStartTime != nil {
+                game.totalElapsedTime = currentElapsedTime(for: game)
+                updatePlayerTimes(for: &game)
+                games[index] = game
+                objectWillChange.send()
+            }
         }
     }
 }

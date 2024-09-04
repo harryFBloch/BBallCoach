@@ -10,7 +10,6 @@ struct GameView: View {
     @ObservedObject var gameManager = GameManager.shared
     @Binding var game: GameData
     @State private var currentTime: TimeInterval = 0
-    @State private var timer: Timer?
     @State private var showEndGameAlert = false
 
     var body: some View {
@@ -20,31 +19,37 @@ struct GameView: View {
                     .font(.system(size: 60, weight: .bold, design: .monospaced))
                     .padding()
 
-                HStack(spacing: 20) {
-                    Button(action: { 
-                        print("Start/Stop button pressed")
-                        gameManager.startStopGame(for: &game)
-                        updateTimerState()
-                    }) {
-                        Text(buttonText)
-                            .font(.title2)
-                            .padding()
-                            .background(buttonColor)
-                            .foregroundColor(.white)
-                            .cornerRadius(10)
-                    }
+                if game.endTime == nil {
+                    HStack(spacing: 20) {
+                        Button(action: { 
+                            print("Start/Stop button pressed")
+                            gameManager.startStopGame(for: game.id)
+                        }) {
+                            Text(buttonText)
+                                .font(.title2)
+                                .padding()
+                                .background(buttonColor)
+                                .foregroundColor(.white)
+                                .cornerRadius(10)
+                        }
 
-                    Button(action: { 
-                        print("End Game button pressed")
-                        showEndGameAlert = true
-                    }) {
-                        Text("End Game")
-                            .font(.title2)
-                            .padding()
-                            .background(Color.blue)
-                            .foregroundColor(.white)
-                            .cornerRadius(10)
+                        Button(action: { 
+                            print("End Game button pressed")
+                            showEndGameAlert = true
+                        }) {
+                            Text("End Game")
+                                .font(.title2)
+                                .padding()
+                                .background(Color.blue)
+                                .foregroundColor(.white)
+                                .cornerRadius(10)
+                        }
                     }
+                } else {
+                    Text("Game Over")
+                        .font(.title)
+                        .foregroundColor(.red)
+                        .padding()
                 }
 
                 HStack {
@@ -55,12 +60,10 @@ struct GameView: View {
             }
             .onAppear {
                 print("GameView appeared")
-                currentTime = gameManager.currentElapsedTime(for: game)
-                updateTimerState()
+                updateGameState()
             }
-            .onDisappear {
-                print("GameView disappeared")
-                stopTimer()
+            .onReceive(Timer.publish(every: 0.1, on: .main, in: .common).autoconnect()) { _ in
+                updateGameState()
             }
 
             if showEndGameAlert {
@@ -85,8 +88,7 @@ struct GameView: View {
                         .cornerRadius(10)
 
                         Button("End Game") {
-//                            gameManager.endGame(for: &game)
-                            stopTimer()
+                            endGame()
                             showEndGameAlert = false
                         }
                         .padding()
@@ -133,7 +135,7 @@ struct GameView: View {
 
     private func togglePlayerSelection(_ player: Player) {
         print("Toggling player: \(player.name)")
-        gameManager.togglePlayerSelection(player, in: game) // Pass game directly, not by reference
+        gameManager.togglePlayerSelection(player, in: game.id)
         print("Player toggled. Selected players: \(game.selectedPlayerIDs)")
     }
 
@@ -143,40 +145,21 @@ struct GameView: View {
         return String(format: "%02d:%02d", minutes, seconds)
     }
 
-    private func startTimer() {
-        print("Starting timer")
-        stopTimer() // Ensure any existing timer is invalidated
-        timer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { _ in
-            print("Timer tick")
-            self.updateGameState()
-        }
-    }
-
     private func updateGameState() {
-        let updatedGame = self.gameManager.games.first(where: { $0.id == self.game.id }) ?? self.game
-        self.currentTime = self.gameManager.currentElapsedTime(for: updatedGame)
-        self.gameManager.updatePlayerTimes(for: updatedGame) // Pass the game by value
-        self.game = updatedGame // Update the binding
-        
-        print("Current time: \(self.currentTime)")
-        print("Game state: startTime = \(String(describing: self.game.gameStartTime)), isPaused = \(self.game.isPaused), totalElapsedTime = \(self.game.totalElapsedTime)")
-    }
-
-    private func stopTimer() {
-        print("Stopping timer")
-        timer?.invalidate()
-        timer = nil
-    }
-
-    private func updateTimerState() {
-        print("Updating timer state")
-        if game.gameStartTime != nil && !game.isPaused {
-            print("Game is active, starting timer")
-            startTimer()
-        } else {
-            print("Game is not active, stopping timer")
-            stopTimer()
+        if let updatedGame = gameManager.games.first(where: { $0.id == game.id }) {
+            game = updatedGame // Update the local game state
+            currentTime = gameManager.currentElapsedTime(for: game)
+            if !game.isPaused && game.gameStartTime != nil {
+                gameManager.updatePlayerTimes(for: &game)
+            }
+            
+            print("Current time: \(self.currentTime)")
+            print("Game state: startTime = \(String(describing: self.game.gameStartTime)), isPaused = \(self.game.isPaused), totalElapsedTime = \(self.game.totalElapsedTime)")
         }
+    }
+
+    private func endGame() {
+        gameManager.endGame(for: &game)
     }
 }
 
@@ -231,13 +214,28 @@ struct PlayerRow: View {
         }) {
             HStack {
                 Text(player.name)
+                    .foregroundColor(playerColor)
                 Spacer()
                 Text(formatTime(gameManager.currentPlayTime(for: player, in: game)))
+                    .foregroundColor(playerColor)
             }
             .padding(.vertical, 5)
             .padding(.horizontal, 10)
             .background(Color.white.opacity(0.7))
             .cornerRadius(5)
+        }
+    }
+
+    private var playerColor: Color {
+        let playTime = gameManager.currentPlayTime(for: player, in: game)
+        let targetTime = gameManager.settings.targetPlaytime
+        
+        if playTime >= targetTime {
+            return .red
+        } else if playTime >= targetTime / 2 {
+            return .yellow
+        } else {
+            return .green
         }
     }
 

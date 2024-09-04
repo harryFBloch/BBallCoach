@@ -39,7 +39,7 @@ struct ContentView: View {
                 }
                 .tag(1)
 
-            SettingsView(targetPlaytime: $targetPlaytime)
+            SettingsView()
                 .tabItem {
                     Image(systemName: "gear")
                     Text("Settings")
