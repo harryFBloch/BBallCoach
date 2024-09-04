@@ -59,6 +59,15 @@ class GameManager: ObservableObject {
         if let savedGames = UserDefaults.standard.data(forKey: gamesKey) {
             if let decodedGames = try? JSONDecoder().decode([GameData].self, from: savedGames) {
                 games = decodedGames
+                // Update the elapsed time for running games
+                for index in games.indices {
+                    if !games[index].isPaused && games[index].gameStartTime != nil {
+                        let additionalTime = Date().timeIntervalSince(games[index].gameStartTime!)
+                        games[index].totalElapsedTime += additionalTime
+                        games[index].gameStartTime = Date()
+                    }
+                }
+                saveGames() // Save the updated game states
             }
         }
     }
@@ -135,19 +144,19 @@ class GameManager: ObservableObject {
     func startStopGame(for gameId: UUID) {
         if let index = games.firstIndex(where: { $0.id == gameId }) {
             var game = games[index]
-            if game.isPaused || game.gameStartTime == nil {
-                // Starting or resuming the game
-                updatePlayerTimes(for: &game) // Update player times before starting
+            if game.isPaused {
+                // Resuming the game
                 game.gameStartTime = Date()
                 game.isPaused = false
             } else {
                 // Pausing the game
-                updatePlayerTimes(for: &game) // Update player times before pausing
                 game.totalElapsedTime = currentElapsedTime(for: game)
                 game.gameStartTime = nil
                 game.isPaused = true
             }
+            updatePlayerTimes(for: &game)
             games[index] = game
+            saveGames() // Save the updated game state
             objectWillChange.send()
         }
     }
@@ -230,6 +239,7 @@ class GameManager: ObservableObject {
                 game.playerEntryTimes[player.id] = Date()
             }
             games[index] = game
+            saveGames() // Add this line to persist the changes
             objectWillChange.send()
         }
     }
@@ -246,7 +256,7 @@ class GameManager: ObservableObject {
         let savedTime = game.playtimes[player.id] ?? 0
         if game.selectedPlayerIDs.contains(player.id),
            let entryTime = game.playerEntryTimes[player.id],
-           game.gameStartTime != nil {
+           !game.isPaused {
             return savedTime + Date().timeIntervalSince(entryTime)
         } else {
             return savedTime
@@ -267,6 +277,7 @@ class GameManager: ObservableObject {
                 game.totalElapsedTime = currentElapsedTime(for: game)
                 updatePlayerTimes(for: &game)
                 games[index] = game
+                saveGames() // Save the updated game state
                 objectWillChange.send()
             }
         }
