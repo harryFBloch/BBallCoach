@@ -136,11 +136,15 @@ class GameManager: ObservableObject {
         if let index = games.firstIndex(where: { $0.id == gameId }) {
             var game = games[index]
             if game.isPaused || game.gameStartTime == nil {
-                game.gameStartTime = game.gameStartTime ?? Date()
+                // Starting or resuming the game
+                updatePlayerTimes(for: &game) // Update player times before starting
+                game.gameStartTime = Date()
                 game.isPaused = false
             } else {
+                // Pausing the game
                 updatePlayerTimes(for: &game) // Update player times before pausing
                 game.totalElapsedTime = currentElapsedTime(for: game)
+                game.gameStartTime = nil
                 game.isPaused = true
             }
             games[index] = game
