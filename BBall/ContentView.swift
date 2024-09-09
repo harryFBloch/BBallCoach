@@ -12,40 +12,66 @@ struct ContentView: View {
     @StateObject private var gameManager = GameManager.shared
     @State private var selectedTab = 0
     @State private var showingAddPlayer = false
-    @AppStorage("targetPlaytime") private var targetPlaytime: TimeInterval = 600 // Default to 10 minutes
+    @State private var shouldShowReview = false
+    @AppStorage("targetPlaytime") private var targetPlaytime: TimeInterval = 120
+    
+    private func shouldAskForReview(){
+        let defaults = UserDefaults.standard
+        let currentCount = defaults.integer(forKey: "setupViewAppearances") + 1
+        defaults.set(currentCount, forKey: "setupViewAppearances")
+        
+        if currentCount == 3 || currentCount == 7 {
+            shouldShowReview = true
+        }
+    }
 
     var body: some View {
         TabView(selection: $selectedTab) {
             NavigationView {
-                List {
-                    PlayerListView(showingAddPlayer: $showingAddPlayer)
-                    GameListView()
-                }
-                .navigationTitle("Basketball Timer")
-                .sheet(isPresented: $showingAddPlayer) {
-                    AddPlayerView(gameManager: gameManager)
-                }
+                PlayerListView(showingAddPlayer: $showingAddPlayer)
             }
             .tabItem {
-                Image(systemName: "sportscourt")
-                Text("Games")
+                Image(systemName: "person.3")
+                Text("Players")
             }
             .tag(0)
+
+            NavigationView {
+                GameListView()
+            }
+            .tabItem {
+                Image(systemName: "basketball")
+                Text("Games")
+            }
+            .tag(1)
 
             StatsView(gameManager: gameManager)
                 .tabItem {
                     Image(systemName: "chart.bar")
                     Text("Stats")
                 }
-                .tag(1)
+                .tag(2)
 
             SettingsView()
                 .tabItem {
                     Image(systemName: "gear")
                     Text("Settings")
                 }
-                .tag(2)
+                .tag(3)
+
         }
+        
+        .accentColor(Theme.accent)
+        .sheet(isPresented: $showingAddPlayer) {
+            AddPlayerView(gameManager: gameManager)
+        }
+        .onAppear {
+            Theme.applyTheme()
+            shouldAskForReview()
+        }
+        
+        ReviewAlertView(isShowing: $shouldShowReview)
+
     }
 }
 

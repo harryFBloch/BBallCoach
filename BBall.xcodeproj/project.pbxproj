@@ -21,6 +21,9 @@
 		18ED85A52C8105DD009C1B77 /* DataModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18ED85A42C8105DD009C1B77 /* DataModel.swift */; };
 		18ED85A72C8122F1009C1B77 /* GameView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18ED85A62C8122F1009C1B77 /* GameView.swift */; };
 		18ED85A92C82200B009C1B77 /* ListViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18ED85A82C82200B009C1B77 /* ListViews.swift */; };
+		18ED85AB2C8A295E009C1B77 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18ED85AA2C8A295E009C1B77 /* Theme.swift */; };
+		18ED85AD2C8F2E7A009C1B77 /* TermsAndPrivacy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18ED85AC2C8F2E7A009C1B77 /* TermsAndPrivacy.swift */; };
+		18ED85AF2C8F3A6B009C1B77 /* ReviewAlertView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18ED85AE2C8F3A6B009C1B77 /* ReviewAlertView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -57,6 +60,9 @@
 		18ED85A42C8105DD009C1B77 /* DataModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataModel.swift; sourceTree = "<group>"; };
 		18ED85A62C8122F1009C1B77 /* GameView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameView.swift; sourceTree = "<group>"; };
 		18ED85A82C82200B009C1B77 /* ListViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListViews.swift; sourceTree = "<group>"; };
+		18ED85AA2C8A295E009C1B77 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		18ED85AC2C8F2E7A009C1B77 /* TermsAndPrivacy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TermsAndPrivacy.swift; sourceTree = "<group>"; };
+		18ED85AE2C8F3A6B009C1B77 /* ReviewAlertView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewAlertView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -119,6 +125,9 @@
 				18ED85A42C8105DD009C1B77 /* DataModel.swift */,
 				18ED85A62C8122F1009C1B77 /* GameView.swift */,
 				18ED85A82C82200B009C1B77 /* ListViews.swift */,
+				18ED85AA2C8A295E009C1B77 /* Theme.swift */,
+				18ED85AC2C8F2E7A009C1B77 /* TermsAndPrivacy.swift */,
+				18ED85AE2C8F3A6B009C1B77 /* ReviewAlertView.swift */,
 			);
 			path = BBall;
 			sourceTree = "<group>";
@@ -291,7 +300,9 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				18ED85AB2C8A295E009C1B77 /* Theme.swift in Sources */,
 				18ED859D2C7F684B009C1B77 /* StatsView.swift in Sources */,
+				18ED85AD2C8F2E7A009C1B77 /* TermsAndPrivacy.swift in Sources */,
 				18ED859B2C7F61BE009C1B77 /* SettingsView.swift in Sources */,
 				18ED85732C7D0185009C1B77 /* ContentView.swift in Sources */,
 				18ED85712C7D0185009C1B77 /* BBallApp.swift in Sources */,
@@ -299,6 +310,7 @@
 				18ED85A32C7FBB63009C1B77 /* GameManager.swift in Sources */,
 				18ED85A52C8105DD009C1B77 /* DataModel.swift in Sources */,
 				18ED85A72C8122F1009C1B77 /* GameView.swift in Sources */,
+				18ED85AF2C8F3A6B009C1B77 /* ReviewAlertView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

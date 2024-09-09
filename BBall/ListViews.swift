@@ -12,46 +12,124 @@ struct PlayerListView: View {
     @Binding var showingAddPlayer: Bool
 
     var body: some View {
-        Section(header: Text("Players")) {
-            ForEach(gameManager.players) { player in
-                Text(player.name)
-            }
-            .onDelete(perform: deletePlayer)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 15) {
+                Button(action: { 
+                    withAnimation {
+                        showingAddPlayer = true
+                    }
+                }) {
+                    HStack {
+                        Image(systemName: "person.badge.plus")
+                        Text("Add Player")
+                    }
+                    .frame(maxWidth: .infinity)
+                    .themedButton()
+                }
+                .padding(.horizontal)
 
-            Button(action: { showingAddPlayer = true }) {
-                Label("Add Player", systemImage: "person.badge.plus")
+                ForEach(gameManager.players) { player in
+                    HStack {
+                        Text(player.name)
+                            .fontWeight(.medium)
+                        Spacer()
+                        Image(systemName: "trash")
+                            .foregroundColor(.red)
+                            .onTapGesture {
+                                withAnimation {
+                                    if let index = gameManager.players.firstIndex(of: player) {
+                                        gameManager.deletePlayer(at: IndexSet(integer: index))
+                                    }
+                                }
+                            }
+                    }
+                    .padding()
+                    .background(Theme.secondary.opacity(0.1))
+                    .cornerRadius(10)
+                    .padding(.horizontal)
+                    .transition(.scale.combined(with: .opacity))
+                }
             }
+            .animation(.spring(), value: gameManager.players)
         }
-    }
-
-    private func deletePlayer(at offsets: IndexSet) {
-        gameManager.deletePlayer(at: offsets)
+        .background(Theme.background)
+        .navigationTitle("Players")
     }
 }
 
 struct GameListView: View {
     @ObservedObject private var gameManager = GameManager.shared
+    @State private var selectedGame: GameData?
 
     var body: some View {
-        Section(header: Text("Games")) {
-            ForEach(gameManager.games) { game in
-                NavigationLink(destination: GameView(game: Binding.constant(game))) {
-                    Text("Game \(gameManager.games.firstIndex(where: { $0.id == game.id })! + 1)")
-                }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 15) {
+                addGameButton
+                gameList
             }
-            .onDelete(perform: deleteGame)
+            .animation(.spring(), value: gameManager.games)
+        }
+        .background(Theme.background)
+        .navigationTitle("Games")
+    }
 
-            Button(action: addGame) {
-                Label("New Game", systemImage: "plus")
+    private var addGameButton: some View {
+        Button(action: addNewGame) {
+            HStack {
+                Image(systemName: "plus")
+                Text("New Game")
             }
+            .frame(maxWidth: .infinity)
+            .themedButton()
+        }
+        .padding(.horizontal)
+    }
+
+    private var gameList: some View {
+        ForEach(gameManager.games) { game in
+            gameRow(for: game)
         }
     }
 
-    private func addGame() {
-        gameManager.addGame()
+    private func gameRow(for game: GameData) -> some View {
+        NavigationLink(
+            destination: GameView(gameID: game.id),
+            tag: game.id,
+            selection: Binding(
+                get: { self.selectedGame?.id },
+                set: { newValue in
+                    if let id = newValue, let game = gameManager.games.first(where: { $0.id == id }) {
+                        self.selectedGame = game
+                    } else {
+                        self.selectedGame = nil
+                    }
+                }
+            )
+        ) {
+            HStack {
+                Text("Game \(gameIndex(for: game))")
+                    .fontWeight(.medium)
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .foregroundColor(Theme.accent)
+            }
+            .padding()
+            .background(Theme.secondary.opacity(0.1))
+            .cornerRadius(10)
+        }
+        .buttonStyle(PlainButtonStyle())
+        .padding(.horizontal)
+        .transition(.slide)
     }
 
-    private func deleteGame(at offsets: IndexSet) {
-        gameManager.deleteGame(at: offsets)
+    private func addNewGame() {
+        withAnimation(.spring()) {
+            let newGame = gameManager.addGame()
+            selectedGame = newGame
+        }
+    }
+
+    private func gameIndex(for game: GameData) -> Int {
+        gameManager.games.firstIndex(where: { $0.id == game.id })! + 1
     }
 }

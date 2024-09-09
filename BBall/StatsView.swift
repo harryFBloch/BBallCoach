@@ -77,6 +77,7 @@ struct ChartView: View {
 struct StatsView: View {
     @ObservedObject var gameManager: GameManager
     @State private var selectedGameIndex: Int = -1
+    @State private var showDeleteAlert = false
 
     private var chartData: [PlayerData] {
         if selectedGameIndex == -1 {
@@ -102,9 +103,20 @@ struct StatsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                Text("Player Stats")
-                    .font(.largeTitle)
-                    .padding(.horizontal)
+                HStack {
+                    Text("Player Stats")
+                        .font(.largeTitle)
+                    Spacer()
+                    if selectedGameIndex != -1 {
+                        Button(action: {
+                            showDeleteAlert = true
+                        }) {
+                            Image(systemName: "trash")
+                                .foregroundColor(.red)
+                        }
+                    }
+                }
+                .padding(.horizontal)
 
                 Picker("Select Game", selection: $selectedGameIndex) {
                     Text("All Games").tag(-1)
@@ -133,6 +145,22 @@ struct StatsView: View {
             }
             .padding(.vertical)
         }
+        .alert(isPresented: $showDeleteAlert) {
+            Alert(
+                title: Text("Delete Game"),
+                message: Text("Are you sure you want to delete Game \(selectedGameIndex + 1)?"),
+                primaryButton: .destructive(Text("Delete")) {
+                    deleteSelectedGame()
+                },
+                secondaryButton: .cancel()
+            )
+        }
+    }
+
+    private func deleteSelectedGame() {
+        guard selectedGameIndex != -1 else { return }
+        gameManager.deleteGame(at: IndexSet(integer: selectedGameIndex))
+        selectedGameIndex = -1 // Reset to "All Games" after deletion
     }
 }
 

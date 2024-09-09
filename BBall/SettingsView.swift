@@ -7,10 +7,15 @@
 
 import SwiftUI
 
+enum SheetContent {
+    case terms, privacy
+}
+
 struct SettingsView: View {
     @ObservedObject var gameManager = GameManager.shared
     @State private var tempTargetPlaytime: TimeInterval
     @Environment(\.presentationMode) var presentationMode
+    @State private var sheetContent: SheetContent?
 
     init() {
         _tempTargetPlaytime = State(initialValue: GameManager.shared.settings.targetPlaytime)
@@ -29,17 +34,40 @@ struct SettingsView: View {
                             .frame(width: 100)
                     }
                 }
+                
+                Section() {
+                    HStack {
+                        Button("Terms of Service") {
+                            sheetContent = .terms
+                        }
+                        Spacer()
+                        Button("Privacy Policy") {
+                            sheetContent = .privacy
+                        }
+                    }
+                }
             }
             .navigationTitle("Settings")
             .navigationBarItems(
-                leading: Button("Cancel") {
-                    presentationMode.wrappedValue.dismiss()
-                },
                 trailing: Button("Save") {
                     saveSettings()
                     presentationMode.wrappedValue.dismiss()
                 }
             )
+            .sheet(item: $sheetContent) { content in
+                NavigationView {
+                    Group {
+                        if content == .terms {
+                            TermsView()
+                        } else {
+                            PrivacyView()
+                        }
+                    }
+                    .navigationBarItems(trailing: Button("Close") {
+                        sheetContent = nil
+                    })
+                }
+            }
         }
     }
 
@@ -48,6 +76,10 @@ struct SettingsView: View {
         newSettings.targetPlaytime = tempTargetPlaytime
         gameManager.updateSettings(newSettings)
     }
+}
+
+extension SheetContent: Identifiable {
+    var id: Self { self }
 }
 
 struct SettingsView_Previews: PreviewProvider {

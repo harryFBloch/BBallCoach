@@ -23,17 +23,25 @@ class GameManager: ObservableObject {
     
     // MARK: - Game Methods
     
-    func addGame() {
-        let newGame = GameData(from: players.map { $0.id })
+    func addGame() -> GameData {
+        var newGame = GameData(from: players.map { $0.id })
+        newGame.isPaused = true
+        newGame.gameStartTime = nil
+        newGame.totalElapsedTime = 0
+        newGame.playtimes = [:]
+        newGame.playerEntryTimes = [:]
         games.append(newGame)
+        saveGames()
+        objectWillChange.send()
+        return newGame
+    }
+
+    func deleteGame(at offsets: IndexSet) {
+        games.remove(atOffsets: offsets)
         saveGames()
     }
     
     func updateGame(_ game: GameData) {
-        print("Updating game: \(game.id)")
-        print("Game started: \(game.gameStartTime != nil)")
-        print("Total elapsed time: \(game.totalElapsedTime)")
-        print("Selected players: \(game.selectedPlayerIDs)")
         
         if let index = games.firstIndex(where: { $0.id == game.id }) {
             games[index] = game // Replace the entire game object
@@ -44,18 +52,14 @@ class GameManager: ObservableObject {
         }
     }
     
-    func deleteGame(at offsets: IndexSet) {
-        games.remove(atOffsets: offsets)
-        saveGames()
-    }
     
-    private func saveGames() {
+    func saveGames() {
         if let encoded = try? JSONEncoder().encode(games) {
             UserDefaults.standard.set(encoded, forKey: gamesKey)
         }
     }
     
-    private func loadGames() {
+    func loadGames() {
         if let savedGames = UserDefaults.standard.data(forKey: gamesKey) {
             if let decodedGames = try? JSONDecoder().decode([GameData].self, from: savedGames) {
                 games = decodedGames
@@ -91,13 +95,13 @@ class GameManager: ObservableObject {
         savePlayers()
     }
     
-    private func savePlayers() {
+    func savePlayers() {
         if let encoded = try? JSONEncoder().encode(players) {
             UserDefaults.standard.set(encoded, forKey: playersKey)
         }
     }
     
-    private func loadPlayers() {
+    func loadPlayers() {
         if let savedPlayers = UserDefaults.standard.data(forKey: playersKey) {
             if let decodedPlayers = try? JSONDecoder().decode([Player].self, from: savedPlayers) {
                 players = decodedPlayers
@@ -144,19 +148,27 @@ class GameManager: ObservableObject {
     func startStopGame(for gameId: UUID) {
         if let index = games.firstIndex(where: { $0.id == gameId }) {
             var game = games[index]
-            if game.isPaused {
+            
+            if game.gameStartTime == nil {
+                // Starting the game for the first time
+                game.gameStartTime = Date()
+                game.isPaused = false
+            } else if game.isPaused {
                 // Resuming the game
+                let pauseDuration = Date().timeIntervalSince(game.gameStartTime!)
+                game.totalElapsedTime += pauseDuration
                 game.gameStartTime = Date()
                 game.isPaused = false
             } else {
                 // Pausing the game
-                game.totalElapsedTime = currentElapsedTime(for: game)
-                game.gameStartTime = nil
+                updatePlayerTimes(for: &game)
                 game.isPaused = true
+                game.totalElapsedTime += Date().timeIntervalSince(game.gameStartTime!)
+                game.gameStartTime = nil
             }
-            updatePlayerTimes(for: &game)
+            
             games[index] = game
-            saveGames() // Save the updated game state
+            saveGames()
             objectWillChange.send()
         }
     }
@@ -212,13 +224,11 @@ class GameManager: ObservableObject {
     }
 
     func updatePlayerTimes(for game: inout GameData) {
-        guard !game.isPaused, let startTime = game.gameStartTime else { return }
-        
         let currentTime = Date()
         for playerID in game.selectedPlayerIDs {
             if let entryTime = game.playerEntryTimes[playerID] {
-                let playTime = currentTime.timeIntervalSince(entryTime)
-                game.playtimes[playerID, default: 0] += playTime
+                let playDuration = currentTime.timeIntervalSince(entryTime)
+                game.playtimes[playerID, default: 0] += playDuration
                 game.playerEntryTimes[playerID] = currentTime
             }
         }
@@ -245,7 +255,9 @@ class GameManager: ObservableObject {
     }
 
     func currentElapsedTime(for game: GameData) -> TimeInterval {
-        if let startTime = game.gameStartTime, !game.isPaused {
+        if game.isPaused {
+            return game.totalElapsedTime
+        } else if let startTime = game.gameStartTime {
             return game.totalElapsedTime + Date().timeIntervalSince(startTime)
         } else {
             return game.totalElapsedTime

@@ -7,10 +7,22 @@
 import SwiftUI
 
 struct GameView: View {
-    @ObservedObject var gameManager = GameManager.shared
-    @Binding var game: GameData
+    @ObservedObject private var gameManager = GameManager.shared
+    let gameID: UUID
     @State private var currentTime: TimeInterval = 0
     @State private var showEndGameAlert = false
+
+    private var game: Binding<GameData> {
+        Binding(
+            get: { self.gameManager.games.first(where: { $0.id == self.gameID })! },
+            set: { newValue in
+                if let index = self.gameManager.games.firstIndex(where: { $0.id == self.gameID }) {
+                    self.gameManager.games[index] = newValue
+                    self.gameManager.saveGames()
+                }
+            }
+        )
+    }
 
     var body: some View {
         ZStack {
@@ -19,11 +31,11 @@ struct GameView: View {
                     .font(.system(size: 60, weight: .bold, design: .monospaced))
                     .padding()
 
-                if game.endTime == nil {
+                if game.wrappedValue.endTime == nil {
                     HStack(spacing: 20) {
                         Button(action: { 
                             print("Start/Stop button pressed")
-                            gameManager.startStopGame(for: game.id)
+                            gameManager.startStopGame(for: game.wrappedValue.id)
                         }) {
                             Text(buttonText)
                                 .font(.title2)
@@ -53,8 +65,8 @@ struct GameView: View {
                 }
 
                 HStack {
-                    PlayerCard(title: "On Court", players: inGamePlayers, backgroundColor: .green, toggleAction: togglePlayerSelection, game: game, gameManager: gameManager)
-                    PlayerCard(title: "Bench", players: benchPlayers, backgroundColor: .orange, toggleAction: togglePlayerSelection, game: game, gameManager: gameManager)
+                    PlayerCard(title: "On Court", players: inGamePlayers, backgroundColor: .green, toggleAction: togglePlayerSelection, game: game.wrappedValue, gameManager: gameManager)
+                    PlayerCard(title: "Bench", players: benchPlayers, backgroundColor: .orange, toggleAction: togglePlayerSelection, game: game.wrappedValue, gameManager: gameManager)
                 }
                 .padding()
             }
@@ -63,7 +75,16 @@ struct GameView: View {
                 updateGameState()
             }
             .onReceive(Timer.publish(every: 1.0, on: .main, in: .common).autoconnect()) { _ in
-                updateGameState()
+                if let game = gameManager.games.first(where: { $0.id == gameID }) {
+                    currentTime = gameManager.currentElapsedTime(for: game)
+                    if !game.isPaused && game.gameStartTime != nil {
+                        var updatedGame = game
+                        gameManager.updatePlayerTimes(for: &updatedGame)
+                        if let index = gameManager.games.firstIndex(where: { $0.id == gameID }) {
+                            gameManager.games[index] = updatedGame
+                        }
+                    }
+                }
             }
 
             if showEndGameAlert {
@@ -106,9 +127,9 @@ struct GameView: View {
     }
 
     private var buttonText: String {
-        if game.gameStartTime == nil {
+        if game.wrappedValue.gameStartTime == nil {
             return "Start"
-        } else if game.isPaused {
+        } else if game.wrappedValue.isPaused {
             return "Resume"
         } else {
             return "Pause"
@@ -116,9 +137,9 @@ struct GameView: View {
     }
 
     private var buttonColor: Color {
-        if game.gameStartTime == nil {
+        if game.wrappedValue.gameStartTime == nil {
             return .green
-        } else if game.isPaused {
+        } else if game.wrappedValue.isPaused {
             return .orange
         } else {
             return .red
@@ -126,17 +147,17 @@ struct GameView: View {
     }
 
     private var inGamePlayers: [Player] {
-        gameManager.players.filter { game.selectedPlayerIDs.contains($0.id) }
+        gameManager.players.filter { game.wrappedValue.selectedPlayerIDs.contains($0.id) }
     }
 
     private var benchPlayers: [Player] {
-        gameManager.players.filter { !game.selectedPlayerIDs.contains($0.id) }
+        gameManager.players.filter { !game.wrappedValue.selectedPlayerIDs.contains($0.id) }
     }
 
     private func togglePlayerSelection(_ player: Player) {
         print("Toggling player: \(player.name)")
-        gameManager.togglePlayerSelection(player, in: game.id)
-        print("Player toggled. Selected players: \(game.selectedPlayerIDs)")
+        gameManager.togglePlayerSelection(player, in: game.wrappedValue.id)
+        print("Player toggled. Selected players: \(game.wrappedValue.selectedPlayerIDs)")
     }
 
     private func formatTime(_ time: TimeInterval) -> String {
@@ -146,20 +167,17 @@ struct GameView: View {
     }
 
     private func updateGameState() {
-        if let updatedGame = gameManager.games.first(where: { $0.id == game.id }) {
-            game = updatedGame // Update the local game state
-            currentTime = gameManager.currentElapsedTime(for: game)
-            if !game.isPaused && game.gameStartTime != nil {
-                gameManager.updatePlayerTimes(for: &game)
+        if let updatedGame = gameManager.games.first(where: { $0.id == game.wrappedValue.id }) {
+            game.wrappedValue = updatedGame // Update the local game state
+            currentTime = gameManager.currentElapsedTime(for: game.wrappedValue)
+            if !game.wrappedValue.isPaused && game.wrappedValue.gameStartTime != nil {
+                gameManager.updatePlayerTimes(for: &game.wrappedValue)
             }
-            
-            print("Current time: \(self.currentTime)")
-            print("Game state: startTime = \(String(describing: self.game.gameStartTime)), isPaused = \(self.game.isPaused), totalElapsedTime = \(self.game.totalElapsedTime)")
         }
     }
 
     private func endGame() {
-        gameManager.endGame(for: &game)
+        gameManager.endGame(for: &game.wrappedValue)
     }
 }
 
