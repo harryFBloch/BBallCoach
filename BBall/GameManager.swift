@@ -6,7 +6,11 @@ class GameManager: ObservableObject {
     
     @Published var games: [GameData] = []
     @Published var players: [Player] = []
-    @Published var settings: Settings
+    @Published var settings: Settings {
+        didSet {
+            saveSettings()
+        }
+    }
     
     private let gamesKey = "savedGames"
     private let playersKey = "savedPlayers"
@@ -19,6 +23,8 @@ class GameManager: ObservableObject {
         loadGames()
         loadPlayers()
         loadSettings()
+        //TODO: remove this
+        generateDummyData()
     }
     
     // MARK: - Game Methods
@@ -125,7 +131,7 @@ class GameManager: ObservableObject {
     
     func updateSettings(_ newSettings: Settings) {
         settings = newSettings
-        saveSettings()
+        // The didSet observer will automatically call saveSettings()
     }
     
     func togglePlayerInGame(player: Player, in game: GameData) {
@@ -293,5 +299,69 @@ class GameManager: ObservableObject {
                 objectWillChange.send()
             }
         }
+    }
+}
+
+extension GameManager {
+    func generateDummyData() {
+        // Clear existing data
+        games.removeAll()
+        players.removeAll()
+        
+        // Generate players
+        let playerNames = ["John Smith", "Emma Johnson", "Michael Brown", "Sophia Davis", "William Wilson", "Olivia Taylor", "James Anderson", "Ava Thomas", "Robert Martinez", "Isabella Jackson", "David White", "Mia Harris", "Joseph Thompson", "Charlotte Clark", "Charles Lewis"]
+        
+        for name in playerNames {
+            let player = Player(name: name)
+            players.append(player)
+        }
+        
+        // Generate games for a season (let's say 20 games)
+        let seasonStart = Calendar.current.date(byAdding: .month, value: -3, to: Date())!
+        for i in 0..<20 {
+            let gameDate = Calendar.current.date(byAdding: .day, value: i * 3, to: seasonStart)!
+            var game = GameData(from: players.map { $0.id })
+            game.gameStartTime = gameDate
+            game.totalElapsedTime = TimeInterval.random(in: 2400...3000) // 40-50 minutes (more realistic for basketball)
+            game.endTime = gameDate.addingTimeInterval(game.totalElapsedTime)
+            game.isPaused = true
+            
+            // All players participate in every game
+            game.selectedPlayerIDs = players.map { $0.id }
+            
+            // Generate varied play times for all players
+            var remainingTime = game.totalElapsedTime
+            for (index, playerID) in game.selectedPlayerIDs.enumerated() {
+                if index == game.selectedPlayerIDs.count - 1 {
+                    // Last player gets the remaining time
+                    game.playtimes[playerID] = remainingTime
+                } else {
+                    // Generate a random play time with more variation
+                    let baseTime = remainingTime / Double(game.selectedPlayerIDs.count - index)
+                    let variation = Double.random(in: 0.5...1.5)
+                    let playTime = min(max(baseTime * variation, 60), remainingTime - 60)
+                    game.playtimes[playerID] = playTime
+                    remainingTime -= playTime
+                }
+            }
+            
+            games.append(game)
+        }
+        
+        // Add even more variation to play times across games
+        for playerID in players.map({ $0.id }) {
+            let averagePlayTime = games.compactMap { $0.playtimes[playerID] }.reduce(0, +) / Double(games.count)
+            for i in 0..<games.count {
+                let variation = Double.random(in: 0.3...1.7) // Increased variation
+                games[i].playtimes[playerID] = min(max(averagePlayTime * variation, 30), games[i].totalElapsedTime * 0.8)
+            }
+        }
+        
+        // Save the generated data
+        saveGames()
+        savePlayers()
+        
+        // Notify observers of the change
+        objectWillChange.send()
     }
 }

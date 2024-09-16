@@ -7,18 +7,12 @@
 
 import SwiftUI
 
-enum SheetContent {
-    case terms, privacy
-}
-
 struct SettingsView: View {
     @ObservedObject var gameManager = GameManager.shared
-    @State private var tempTargetPlaytime: TimeInterval
-    @Environment(\.presentationMode) var presentationMode
-    @State private var sheetContent: SheetContent?
+    @State private var targetPlaytime: TimeInterval
 
     init() {
-        _tempTargetPlaytime = State(initialValue: GameManager.shared.settings.targetPlaytime)
+        _targetPlaytime = State(initialValue: GameManager.shared.settings.targetPlaytime)
     }
 
     var body: some View {
@@ -28,58 +22,39 @@ struct SettingsView: View {
                     HStack {
                         Text("Target Playtime")
                         Spacer()
-                        TextField("Seconds", value: $tempTargetPlaytime, formatter: NumberFormatter())
+                        TextField("Seconds", value: $targetPlaytime, formatter: NumberFormatter())
                             .keyboardType(.numberPad)
                             .multilineTextAlignment(.trailing)
                             .frame(width: 100)
+                            .onChange(of: targetPlaytime) { newValue in
+                                updateSettings(newValue)
+                            }
+                        Text("seconds")
+                            .foregroundColor(.secondary)
                     }
                 }
                 
-                Section() {
+                Section {
                     HStack {
                         Button("Terms of Service") {
-                            sheetContent = .terms
+                            // Action for Terms of Service
                         }
                         Spacer()
                         Button("Privacy Policy") {
-                            sheetContent = .privacy
+                            // Action for Privacy Policy
                         }
                     }
                 }
             }
             .navigationTitle("Settings")
-            .navigationBarItems(
-                trailing: Button("Save") {
-                    saveSettings()
-                    presentationMode.wrappedValue.dismiss()
-                }
-            )
-            .sheet(item: $sheetContent) { content in
-                NavigationView {
-                    Group {
-                        if content == .terms {
-                            TermsView()
-                        } else {
-                            PrivacyView()
-                        }
-                    }
-                    .navigationBarItems(trailing: Button("Close") {
-                        sheetContent = nil
-                    })
-                }
-            }
         }
     }
 
-    private func saveSettings() {
+    private func updateSettings(_ newValue: TimeInterval) {
         var newSettings = gameManager.settings
-        newSettings.targetPlaytime = tempTargetPlaytime
+        newSettings.targetPlaytime = newValue
         gameManager.updateSettings(newSettings)
     }
-}
-
-extension SheetContent: Identifiable {
-    var id: Self { self }
 }
 
 struct SettingsView_Previews: PreviewProvider {

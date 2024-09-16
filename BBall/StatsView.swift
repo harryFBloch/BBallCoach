@@ -78,22 +78,43 @@ struct StatsView: View {
     @ObservedObject var gameManager: GameManager
     @State private var selectedGameIndex: Int = -1
     @State private var showDeleteAlert = false
+    @State private var showGamePicker = false
 
-    private var chartData: [PlayerData] {
+    private var averageChartData: [PlayerData] {
+        // For bar and pie charts when "All Games" is selected
         if selectedGameIndex == -1 {
-            return gameManager.games.enumerated().flatMap { (gameIndex, game) in
+            let playerAverages = Dictionary(grouping: gameManager.games.flatMap { game in
                 game.playerIDs.compactMap { playerID in
-                    if let player = gameManager.players.first(where: { $0.id == playerID }) {
-                        return PlayerData(name: player.name, gameIndex: gameIndex, playTime: game.playtimes[playerID] ?? 0)
-                    }
-                    return nil
+                    (playerID, game.playtimes[playerID] ?? 0)
                 }
+            }, by: { $0.0 })
+            .mapValues { playerTimes in
+                playerTimes.map { $0.1 }.reduce(0, +) / Double(playerTimes.count)
+            }
+            
+            return playerAverages.map { (playerID, averageTime) in
+                if let player = gameManager.players.first(where: { $0.id == playerID }) {
+                    return PlayerData(name: player.name, gameIndex: -1, playTime: averageTime)
+                }
+                return PlayerData(name: "Unknown", gameIndex: -1, playTime: averageTime)
             }
         } else {
             let game = gameManager.games[selectedGameIndex]
             return game.playerIDs.compactMap { playerID in
                 if let player = gameManager.players.first(where: { $0.id == playerID }) {
                     return PlayerData(name: player.name, gameIndex: selectedGameIndex, playTime: game.playtimes[playerID] ?? 0)
+                }
+                return nil
+            }
+        }
+    }
+
+    private var lineChartData: [PlayerData] {
+        // For line chart when "All Games" is selected
+        gameManager.games.enumerated().flatMap { (gameIndex, game) in
+            game.playerIDs.compactMap { playerID in
+                if let player = gameManager.players.first(where: { $0.id == playerID }) {
+                    return PlayerData(name: player.name, gameIndex: gameIndex, playTime: game.playtimes[playerID] ?? 0)
                 }
                 return nil
             }
@@ -118,32 +139,28 @@ struct StatsView: View {
                 }
                 .padding(.horizontal)
 
-                Picker("Select Game", selection: $selectedGameIndex) {
-                    Text("All Games").tag(-1)
-                    ForEach(gameManager.games.indices, id: \.self) { index in
-                        Text("Game \(index + 1)").tag(index)
-                    }
-                }
-                .pickerStyle(SegmentedPickerStyle())
-                .padding(.horizontal)
+                gamePickerButton
 
-                if !chartData.isEmpty {
-                    ChartView(title: "Playtime by Player", data: chartData, chartType: .bar)
+                if !averageChartData.isEmpty {
+                    ChartView(title: "Playtime by Player", data: averageChartData, chartType: .bar)
                     
                     if selectedGameIndex == -1 {
-                        ChartView(title: "Playtime Over Time", data: chartData, chartType: .line)
+                        ChartView(title: "Playtime Over Time", data: lineChartData, chartType: .line)
                     }
                     
-                    ChartView(title: "Playtime Distribution", data: chartData, chartType: .pie)
+                    ChartView(title: "Playtime Distribution", data: averageChartData, chartType: .pie)
 
-                    AveragePlaytimeView(averagePlaytime: chartData.map { $0.playTime }.reduce(0, +) / Double(chartData.count))
-                    PlayerListingView(chartData: chartData, selectedGameIndex: selectedGameIndex)
+                    AveragePlaytimeView(averagePlaytime: averageChartData.map { $0.playTime }.reduce(0, +) / Double(averageChartData.count))
+                    PlayerListingView(chartData: averageChartData, selectedGameIndex: selectedGameIndex)
                 } else {
                     Text("No data available for the selected game")
                         .padding()
                 }
             }
             .padding(.vertical)
+        }
+        .sheet(isPresented: $showGamePicker) {
+            gamePickerList
         }
         .alert(isPresented: $showDeleteAlert) {
             Alert(
@@ -154,6 +171,42 @@ struct StatsView: View {
                 },
                 secondaryButton: .cancel()
             )
+        }
+    }
+
+    private var gamePickerButton: some View {
+        Button(action: {
+            showGamePicker = true
+        }) {
+            HStack {
+                Text(selectedGameIndex == -1 ? "All Games" : "Game \(selectedGameIndex + 1)")
+                Spacer()
+                Image(systemName: "chevron.down")
+            }
+            .padding()
+            .background(Color.secondary.opacity(0.1))
+            .cornerRadius(8)
+        }
+        .padding(.horizontal)
+    }
+
+    private var gamePickerList: some View {
+        List {
+            Button(action: {
+                selectedGameIndex = -1
+                showGamePicker = false
+            }) {
+                Text("All Games")
+            }
+
+            ForEach(gameManager.games.indices, id: \.self) { index in
+                Button(action: {
+                    selectedGameIndex = index
+                    showGamePicker = false
+                }) {
+                    Text("Game \(index + 1)")
+                }
+            }
         }
     }
 

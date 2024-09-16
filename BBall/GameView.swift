@@ -11,6 +11,7 @@ struct GameView: View {
     let gameID: UUID
     @State private var currentTime: TimeInterval = 0
     @State private var showEndGameAlert = false
+    @State private var animatingPlayerID: UUID?
 
     private var game: Binding<GameData> {
         Binding(
@@ -26,50 +27,23 @@ struct GameView: View {
 
     var body: some View {
         ZStack {
+            Theme.background.edgesIgnoringSafeArea(.all)
+            
             VStack {
-                Text(formatTime(currentTime))
-                    .font(.system(size: 60, weight: .bold, design: .monospaced))
-                    .padding()
-
+                scoreboardView
+                
                 if game.wrappedValue.endTime == nil {
-                    HStack(spacing: 20) {
-                        Button(action: { 
-                            print("Start/Stop button pressed")
-                            gameManager.startStopGame(for: game.wrappedValue.id)
-                        }) {
-                            Text(buttonText)
-                                .font(.title2)
-                                .padding()
-                                .background(buttonColor)
-                                .foregroundColor(.white)
-                                .cornerRadius(10)
-                        }
-
-                        Button(action: { 
-                            print("End Game button pressed")
-                            showEndGameAlert = true
-                        }) {
-                            Text("End Game")
-                                .font(.title2)
-                                .padding()
-                                .background(Color.blue)
-                                .foregroundColor(.white)
-                                .cornerRadius(10)
-                        }
-                    }
+                    gameControlButtons
                 } else {
                     Text("Game Over")
                         .font(.title)
-                        .foregroundColor(.red)
+                        .foregroundColor(Theme.accent)
                         .padding()
                 }
 
-                HStack {
-                    PlayerCard(title: "On Court", players: inGamePlayers, backgroundColor: .green, toggleAction: togglePlayerSelection, game: game.wrappedValue, gameManager: gameManager)
-                    PlayerCard(title: "Bench", players: benchPlayers, backgroundColor: .orange, toggleAction: togglePlayerSelection, game: game.wrappedValue, gameManager: gameManager)
-                }
-                .padding()
+                playerCardsView
             }
+            .padding()
             .onAppear {
                 print("GameView appeared")
                 updateGameState()
@@ -88,41 +62,123 @@ struct GameView: View {
             }
 
             if showEndGameAlert {
-                Color.black.opacity(0.4)
-                    .edgesIgnoringSafeArea(.all)
-                    .onTapGesture {
+                endGameAlertView
+            }
+        }
+    }
+    
+    private var scoreboardView: some View {
+        VStack {
+            Text(formatTime(currentTime))
+                .font(.system(size: 60, weight: .bold, design: .monospaced))
+                .foregroundColor(Theme.text)
+                .padding()
+                .background(Theme.secondary.opacity(0.2))
+                .cornerRadius(15)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 15)
+                        .stroke(Theme.accent, lineWidth: 3)
+                )
+                .shadow(color: Theme.accent.opacity(0.3), radius: 10, x: 0, y: 5)
+            
+            HStack {
+                counterView(title: "On Court", count: inGamePlayers.count)
+                Spacer()
+                counterView(title: "Bench", count: benchPlayers.count)
+            }
+        }
+        .animation(.spring(), value: currentTime)
+    }
+    
+    private func counterView(title: String, count: Int) -> some View {
+        VStack {
+            Text(title)
+                .font(.caption)
+                .foregroundColor(Theme.text.opacity(0.7))
+            Text("\(count)")
+                .font(.title)
+                .fontWeight(.bold)
+                .foregroundColor(Theme.text)
+        }
+        .padding()
+        .background(Theme.secondary.opacity(0.1))
+        .cornerRadius(10)
+    }
+    
+    private var gameControlButtons: some View {
+        HStack(spacing: 20) {
+            Button(action: { 
+                print("Start/Stop button pressed")
+                gameManager.startStopGame(for: game.wrappedValue.id)
+            }) {
+                Text(buttonText)
+                    .font(.title2)
+                    .padding()
+                    .frame(maxWidth: .infinity)
+                    .background(buttonColor)
+                    .foregroundColor(Theme.text)
+                    .cornerRadius(10)
+            }
+
+            Button(action: { 
+                print("End Game button pressed")
+                showEndGameAlert = true
+            }) {
+                Text("End Game")
+                    .font(.title2)
+                    .padding()
+                    .frame(maxWidth: .infinity)
+                    .background(Theme.accent)
+                    .foregroundColor(Theme.text)
+                    .cornerRadius(10)
+            }
+        }
+    }
+    
+    private var playerCardsView: some View {
+        HStack {
+            PlayerCard(title: "On Court", players: inGamePlayers, backgroundColor: Theme.primary, toggleAction: togglePlayerSelection, game: game.wrappedValue, gameManager: gameManager, animatingPlayerID: $animatingPlayerID)
+            PlayerCard(title: "Bench", players: benchPlayers, backgroundColor: Theme.secondary, toggleAction: togglePlayerSelection, game: game.wrappedValue, gameManager: gameManager, animatingPlayerID: $animatingPlayerID)
+        }
+        .padding()
+    }
+    
+    private var endGameAlertView: some View {
+        ZStack {
+            Color.black.opacity(0.4)
+                .edgesIgnoringSafeArea(.all)
+                .onTapGesture {
+                    showEndGameAlert = false
+                }
+
+            VStack {
+                Text("End Game")
+                    .font(.headline)
+                Text("Are you sure you want to end the game?")
+                    .padding()
+                HStack {
+                    Button("Cancel") {
                         showEndGameAlert = false
                     }
+                    .padding()
+                    .background(Theme.secondary)
+                    .foregroundColor(Theme.text)
+                    .cornerRadius(10)
 
-                VStack {
-                    Text("End Game")
-                        .font(.headline)
-                    Text("Are you sure you want to end the game?")
-                        .padding()
-                    HStack {
-                        Button("Cancel") {
-                            showEndGameAlert = false
-                        }
-                        .padding()
-                        .background(Color.gray)
-                        .foregroundColor(.white)
-                        .cornerRadius(10)
-
-                        Button("End Game") {
-                            endGame()
-                            showEndGameAlert = false
-                        }
-                        .padding()
-                        .background(Color.red)
-                        .foregroundColor(.white)
-                        .cornerRadius(10)
+                    Button("End Game") {
+                        endGame()
+                        showEndGameAlert = false
                     }
+                    .padding()
+                    .background(Theme.accent)
+                    .foregroundColor(Theme.text)
+                    .cornerRadius(10)
                 }
-                .padding()
-                .background(Color.white)
-                .cornerRadius(15)
-                .shadow(radius: 10)
             }
+            .padding()
+            .background(Theme.background)
+            .cornerRadius(15)
+            .shadow(radius: 10)
         }
     }
 
@@ -138,11 +194,11 @@ struct GameView: View {
 
     private var buttonColor: Color {
         if game.wrappedValue.gameStartTime == nil {
-            return .green
+            return Theme.primary
         } else if game.wrappedValue.isPaused {
-            return .orange
+            return Theme.secondary
         } else {
-            return .red
+            return Theme.accent
         }
     }
 
@@ -156,8 +212,15 @@ struct GameView: View {
 
     private func togglePlayerSelection(_ player: Player) {
         print("Toggling player: \(player.name)")
-        gameManager.togglePlayerSelection(player, in: game.wrappedValue.id)
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.6, blendDuration: 0)) {
+            animatingPlayerID = player.id
+            gameManager.togglePlayerSelection(player, in: game.wrappedValue.id)
+        }
         print("Player toggled. Selected players: \(game.wrappedValue.selectedPlayerIDs)")
+        
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+            animatingPlayerID = nil
+        }
     }
 
     private func formatTime(_ time: TimeInterval) -> String {
@@ -188,24 +251,27 @@ struct PlayerCard: View {
     let toggleAction: (Player) -> Void
     let game: GameData
     let gameManager: GameManager
+    @Binding var animatingPlayerID: UUID?
 
     var body: some View {
         VStack {
             Text(title)
                 .font(.headline)
+                .foregroundColor(Theme.text)
                 .padding(.bottom, 5)
 
             if players.isEmpty {
                 Spacer()
                 Text("No players")
-                    .foregroundColor(.gray)
+                    .foregroundColor(Theme.text.opacity(0.5))
                     .italic()
                 Spacer()
             } else {
                 ScrollView {
                     VStack(spacing: 10) {
                         ForEach(players) { player in
-                            PlayerRow(player: player, toggleAction: toggleAction, game: game, gameManager: gameManager)
+                            PlayerRow(player: player, toggleAction: toggleAction, game: game, gameManager: gameManager, isAnimating: animatingPlayerID == player.id)
+                                .transition(.asymmetric(insertion: .scale.combined(with: .opacity), removal: .opacity))
                                 .id(player.id)
                         }
                     }
@@ -224,6 +290,7 @@ struct PlayerRow: View {
     let toggleAction: (Player) -> Void
     let game: GameData
     let gameManager: GameManager
+    let isAnimating: Bool
 
     var body: some View {
         Button(action: { 
@@ -232,6 +299,7 @@ struct PlayerRow: View {
         }) {
             HStack {
                 Text(player.name)
+                    .font(.caption)
                     .foregroundColor(playerColor)
                 Spacer()
                 Text(formatTime(gameManager.currentPlayTime(for: player, in: game)))
@@ -239,9 +307,11 @@ struct PlayerRow: View {
             }
             .padding(.vertical, 5)
             .padding(.horizontal, 10)
-            .background(Color.white.opacity(0.7))
+            .background(Theme.background.opacity(0.7))
             .cornerRadius(5)
         }
+        .scaleEffect(isAnimating ? 1.05 : 1)
+        .animation(.spring(response: 0.3, dampingFraction: 0.6, blendDuration: 0), value: isAnimating)
     }
 
     private var playerColor: Color {
@@ -261,6 +331,31 @@ struct PlayerRow: View {
         let minutes = Int(time) / 60
         let seconds = Int(time) % 60
         return String(format: "%02d:%02d", minutes, seconds)
+    }
+}
+
+struct AnimatedDigit: View {
+    let digit: Int
+    let previousDigit: Int
+    let duration: Double
+    
+    @State private var offset: CGFloat = 0
+    
+    var body: some View {
+        VStack(spacing: 0) {
+            Text("\(previousDigit)")
+            Text("\(digit)")
+        }
+        .offset(y: offset)
+        .clipped()
+        .onChange(of: digit) { _ in
+            withAnimation(.easeInOut(duration: duration)) {
+                offset = -32 // Adjust this value based on your font size
+            }
+        }
+        .onAppear {
+            offset = digit == previousDigit ? 0 : -32
+        }
     }
 }
 

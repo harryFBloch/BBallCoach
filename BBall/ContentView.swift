@@ -8,14 +8,15 @@
 import SwiftUI
 import Combine // Import Combine for using Timer publisher
 
+
 struct ContentView: View {
     @StateObject private var gameManager = GameManager.shared
     @State private var selectedTab = 0
     @State private var showingAddPlayer = false
     @State private var shouldShowReview = false
     @AppStorage("targetPlaytime") private var targetPlaytime: TimeInterval = 120
-    
-    private func shouldAskForReview(){
+
+    private func shouldAskForReview() {
         let defaults = UserDefaults.standard
         let currentCount = defaults.integer(forKey: "setupViewAppearances") + 1
         defaults.set(currentCount, forKey: "setupViewAppearances")
@@ -30,6 +31,7 @@ struct ContentView: View {
             NavigationView {
                 PlayerListView(showingAddPlayer: $showingAddPlayer)
             }
+            .navigationViewStyle(StackNavigationViewStyle())
             .tabItem {
                 Image(systemName: "person.3")
                 Text("Players")
@@ -39,6 +41,7 @@ struct ContentView: View {
             NavigationView {
                 GameListView()
             }
+            .navigationViewStyle(StackNavigationViewStyle())
             .tabItem {
                 Image(systemName: "basketball")
                 Text("Games")
@@ -58,9 +61,7 @@ struct ContentView: View {
                     Text("Settings")
                 }
                 .tag(3)
-
         }
-        
         .accentColor(Theme.accent)
         .sheet(isPresented: $showingAddPlayer) {
             AddPlayerView(gameManager: gameManager)
@@ -71,9 +72,9 @@ struct ContentView: View {
         }
         
         ReviewAlertView(isShowing: $shouldShowReview)
-
     }
 }
+
 
 struct AddPlayerView: View {
     @ObservedObject var gameManager: GameManager
