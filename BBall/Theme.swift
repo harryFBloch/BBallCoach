@@ -20,13 +20,31 @@ struct Theme {
 //    static let accent = Color(red: 1.0, green: 0.25, blue: 0.21) // Bright Red (#FF4136)
 //    static let background = Color(red: 0.94, green: 0.94, blue: 0.94) // Light Gray (#F0F0F0)
 //    static let text = Color(red: 0.05, green: 0.11, blue: 0.16) // Dark Blue (#0D1B2A)
+
+  // Helper to convert hex to Color
+    static func hex(_ hex: String) -> Color {
+        let scanner = Scanner(string: hex)
+        var rgbValue: UInt64 = 0
+        scanner.scanHexInt64(&rgbValue)
+        
+        let r = Double((rgbValue & 0xFF0000) >> 16) / 255.0
+        let g = Double((rgbValue & 0x00FF00) >> 8) / 255.0
+        let b = Double(rgbValue & 0x0000FF) / 255.0
+        
+        return Color(red: r, green: g, blue: b)
+    }
+
+    static let primary = hex("DDEEDD")
+    static let secondary = hex("7BC678") 
+    static let accent = hex("FE7648")
+    static let text = hex("292D34") 
     
     
-    static let primary = Color(red: 1.0, green: 0.92, blue: 0.23) // Bright Yellow (#FFEB3B)
-    static let secondary = Color(red: 0.13, green: 0.59, blue: 0.95) // Bright Blue (#2196F3)
-    static let accent = Color(red: 0.0, green: 0.90, blue: 0.46) // Neon Green (#00E676)
-    static let background = Color(red: 0.98, green: 0.98, blue: 0.98) // Off-White (#FAFAFA)
-    static let text = Color(red: 0.0, green: 0.0, blue: 0.0) // Black (#000000)
+    // static let primary = Color(red: 1.0, green: 0.92, blue: 0.23) // Bright Yellow (#FFEB3B)
+    // static let secondary = Color(red: 0.13, green: 0.59, blue: 0.95) // Bright Blue (#2196F3)
+    // static let accent = Color(red: 0.0, green: 0.90, blue: 0.46) // Neon Green (#00E676)
+    // static let background = Color(red: 0.98, green: 0.98, blue: 0.98) // Off-White (#FAFAFA)
+    // static let text = Color(red: 0.0, green: 0.0, blue: 0.0) // Black (#000000)
 
 
     
@@ -53,8 +71,12 @@ struct Theme {
 }
 
 extension View {
-    func themedBackground() -> some View {
+    func gradientThemedBackground() -> some View {
         self.background(Theme.gradient)
+    }
+    
+    func themedBackground() -> some View {
+        self.background(Theme.primary)
     }
     
     func themedForeground() -> some View {

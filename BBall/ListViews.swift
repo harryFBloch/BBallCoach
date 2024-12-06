@@ -32,6 +32,7 @@ struct PlayerListView: View {
                     HStack {
                         Text(player.name)
                             .fontWeight(.medium)
+                            .themedForeground()
                         Spacer()
                         Image(systemName: "trash")
                             .foregroundColor(.red)
@@ -44,7 +45,7 @@ struct PlayerListView: View {
                             }
                     }
                     .padding()
-                    .background(Theme.secondary.opacity(0.1))
+                    .background(Theme.secondary)
                     .cornerRadius(10)
                     .padding(.horizontal)
                     .transition(.scale.combined(with: .opacity))
@@ -52,7 +53,7 @@ struct PlayerListView: View {
             }
             .animation(.spring(), value: gameManager.players)
         }
-        .background(Theme.background)
+        .themedBackground()
         .navigationTitle("Players")
     }
 }
@@ -60,6 +61,7 @@ struct PlayerListView: View {
 struct GameListView: View {
     @ObservedObject private var gameManager = GameManager.shared
     @State private var selectedGame: GameData?
+    @State private var gameToDelete: GameData?
 
     var body: some View {
         ScrollView {
@@ -69,8 +71,31 @@ struct GameListView: View {
             }
             .animation(.spring(), value: gameManager.games)
         }
-        .background(Theme.background)
+        .themedBackground()
         .navigationTitle("Games")
+        .alert("Delete Game?", isPresented: Binding(
+            get: { gameToDelete != nil },
+            set: { if !$0 { gameToDelete = nil } }
+        )) {
+            Button("Cancel", role: .cancel) {
+                gameToDelete = nil
+            }
+            Button("Delete", role: .destructive) {
+                if let game = gameToDelete,
+                   let index = gameManager.games.firstIndex(where: { $0.id == game.id }) {
+                    withAnimation {
+                        gameManager.games.remove(at: index)
+                        gameManager.saveGames()
+                    }
+                }
+                gameToDelete = nil
+            }
+        } message: {
+            if let game = gameToDelete,
+               let index = gameManager.games.firstIndex(where: { $0.id == game.id }) {
+                Text("Are you sure you want to delete Game \(index + 1)?")
+            }
+        }
     }
 
     private var addGameButton: some View {
@@ -86,7 +111,18 @@ struct GameListView: View {
     }
 
     private var gameList: some View {
-        ForEach(gameManager.games) { game in
+        ForEach(gameManager.games.sorted { game1, game2 in
+            // If either game is not ended (current/new game), it should come first
+            if game1.endTime == nil && game2.endTime != nil {
+                return true
+            }
+            if game2.endTime == nil && game1.endTime != nil {
+                return false
+            }
+            // For completed games, sort by end time (most recent first)
+            return (game1.endTime ?? game1.gameStartTime ?? Date.distantPast) > 
+                   (game2.endTime ?? game2.gameStartTime ?? Date.distantPast)
+        }) { game in
             gameRow(for: game)
         }
     }
@@ -107,14 +143,26 @@ struct GameListView: View {
             )
         ) {
             HStack {
-                Text("Game \(gameIndex(for: game))")
-                    .fontWeight(.medium)
+                if game.endTime == nil && game.gameStartTime == nil {
+                    Text("Current Game")
+                        .fontWeight(.medium)
+                } else if let date = game.endTime ?? game.gameStartTime {
+                    Text(date.formatted(date: .abbreviated, time: .shortened))
+                        .fontWeight(.medium)
+                }
                 Spacer()
+                Image(systemName: "trash")
+                    .foregroundColor(.red)
+                    .onTapGesture {
+                        gameToDelete = game
+                    }
+                    .padding(.trailing, 8)
                 Image(systemName: "chevron.right")
                     .foregroundColor(Theme.accent)
             }
+            .themedForeground()
             .padding()
-            .background(Theme.secondary.opacity(0.1))
+            .background(Theme.secondary)
             .cornerRadius(10)
         }
         .buttonStyle(PlainButtonStyle())

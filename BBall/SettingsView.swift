@@ -10,6 +10,8 @@ import SwiftUI
 struct SettingsView: View {
     @ObservedObject var gameManager = GameManager.shared
     @State private var targetPlaytime: TimeInterval
+    @State private var showingTerms = false
+    @State private var showingPrivacy = false
 
     init() {
         _targetPlaytime = State(initialValue: GameManager.shared.settings.targetPlaytime)
@@ -17,36 +19,61 @@ struct SettingsView: View {
 
     var body: some View {
         NavigationView {
-            Form {
-                Section(header: Text("Game Settings")) {
+            VStack {
+                Section(header: Text("Game Settings").themedForeground()) {
                     HStack {
-                        Text("Target Playtime")
+                        Text("Target Playtime").themedForeground()
                         Spacer()
                         TextField("Seconds", value: $targetPlaytime, formatter: NumberFormatter())
                             .keyboardType(.numberPad)
                             .multilineTextAlignment(.trailing)
                             .frame(width: 100)
+                            .padding(8)
+                            .background(Color.gray.opacity(0.2))
+                            .cornerRadius(8)
                             .onChange(of: targetPlaytime) { newValue in
                                 updateSettings(newValue)
                             }
+                            .themedForeground()
                         Text("seconds")
-                            .foregroundColor(.secondary)
+                            .foregroundColor(Theme.text)
                     }
                 }
+                .padding()
                 
                 Section {
                     HStack {
                         Button("Terms of Service") {
-                            // Action for Terms of Service
+                            showingTerms = true
                         }
+                        .themedButton()
                         Spacer()
                         Button("Privacy Policy") {
-                            // Action for Privacy Policy
+                            showingPrivacy = true
                         }
+                        .themedButton()
                     }
                 }
+                .padding()
+                
+                Spacer()
             }
             .navigationTitle("Settings")
+            .themedBackground()
+            .sheet(isPresented: $showingTerms) {
+                NavigationView {
+                    TermsView()
+                        .themedBackground()
+                        .themedForeground()
+                }
+            }
+            .sheet(isPresented: $showingPrivacy) {
+                NavigationView {
+                    PrivacyView()
+                        .themedBackground()
+                        .themedForeground()
+                }
+            }
         }
     }
 

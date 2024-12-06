@@ -61,6 +61,8 @@ struct ContentView: View {
                     Text("Settings")
                 }
                 .tag(3)
+                .navigationViewStyle(StackNavigationViewStyle())
+            
         }
         .accentColor(Theme.accent)
         .sheet(isPresented: $showingAddPlayer) {

@@ -15,7 +15,12 @@ struct GameView: View {
 
     private var game: Binding<GameData> {
         Binding(
-            get: { self.gameManager.games.first(where: { $0.id == self.gameID })! },
+            get: { 
+                guard let game = self.gameManager.games.first(where: { $0.id == self.gameID }) else {
+                    fatalError("Critical error: Game \(self.gameID) not found. This should never happen.")
+                }
+                return game
+            },
             set: { newValue in
                 if let index = self.gameManager.games.firstIndex(where: { $0.id == self.gameID }) {
                     self.gameManager.games[index] = newValue
@@ -27,7 +32,6 @@ struct GameView: View {
 
     var body: some View {
         ZStack {
-            Theme.background.edgesIgnoringSafeArea(.all)
             
             VStack {
                 scoreboardView
@@ -176,7 +180,6 @@ struct GameView: View {
                 }
             }
             .padding()
-            .background(Theme.background)
             .cornerRadius(15)
             .shadow(radius: 10)
         }
@@ -307,7 +310,6 @@ struct PlayerRow: View {
             }
             .padding(.vertical, 5)
             .padding(.horizontal, 10)
-            .background(Theme.background.opacity(0.7))
             .cornerRadius(5)
         }
         .scaleEffect(isAnimating ? 1.05 : 1)

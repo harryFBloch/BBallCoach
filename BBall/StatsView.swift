@@ -12,6 +12,8 @@ struct ChartView: View {
     let title: String
     let data: [PlayerData]
     let chartType: ChartType
+    let allPlayers: [String]
+    let playerColors: [String: Color]
 
     enum ChartType {
         case bar, line, pie
@@ -22,6 +24,7 @@ struct ChartView: View {
             Text(title)
                 .font(.headline)
                 .padding(.horizontal)
+                .themedForeground()
 
             switch chartType {
             case .bar:
@@ -30,12 +33,21 @@ struct ChartView: View {
                         x: .value("Player", player.name),
                         y: .value("Time", player.playTime)
                     )
+                    .foregroundStyle(by: .value("Player", player.name))
                 }
                 .chartXAxis {
                     AxisMarks(values: .automatic) { _ in
                         AxisValueLabel(orientation: .vertical)
+                            .foregroundStyle(Theme.text)
                     }
                 }
+                .chartYAxis {
+                    AxisMarks { _ in
+                        AxisValueLabel()
+                            .foregroundStyle(Theme.text)
+                    }
+                }
+                .chartForegroundStyleScale(domain: allPlayers, range: allPlayers.map { playerColors[$0] ?? .gray })
             case .line:
                 Chart(data) { player in
                     LineMark(
@@ -53,9 +65,17 @@ struct ChartView: View {
                     AxisMarks(values: .automatic) { value in
                         if let gameIndex = value.as(Int.self) {
                             AxisValueLabel("Game \(gameIndex + 1)")
+                                .foregroundStyle(Theme.text)
                         }
                     }
                 }
+                .chartYAxis {
+                    AxisMarks { _ in
+                        AxisValueLabel()
+                            .foregroundStyle(Theme.text)
+                    }
+                }
+                .chartForegroundStyleScale(domain: allPlayers, range: allPlayers.map { playerColors[$0] ?? .gray })
                 .chartLegend(position: .bottom)
             case .pie:
                 Chart(data) { player in
@@ -66,11 +86,14 @@ struct ChartView: View {
                     )
                     .foregroundStyle(by: .value("Player", player.name))
                 }
+                .chartForegroundStyleScale(domain: allPlayers, range: allPlayers.map { playerColors[$0] ?? .gray })
                 .chartLegend(position: .bottom)
             }
         }
+        .padding()
+        .background(Theme.secondary)
+        .cornerRadius(12)
         .frame(height: 300)
-        .padding(.horizontal)
     }
 }
 
@@ -121,12 +144,32 @@ struct StatsView: View {
         }
     }
 
+    // Add this computed property to get consistent player ordering
+    private var allPlayers: [String] {
+        let playersFromAverage = Set(averageChartData.map { $0.name })
+        let playersFromLine = Set(lineChartData.map { $0.name })
+        return Array(playersFromAverage.union(playersFromLine)).sorted()
+    }
+
+    // Add this function to generate colors at the parent level
+    private func generatePlayerColors() -> [String: Color] {
+        var colors: [String: Color] = [:]
+        
+        for (index, name) in allPlayers.enumerated() {
+            let hue = Double(index) / Double(allPlayers.count)
+            colors[name] = Color(hue: hue, saturation: 0.7, brightness: 0.9)
+        }
+        
+        return colors
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 HStack {
                     Text("Player Stats")
                         .font(.largeTitle)
+                        .themedForeground()
                     Spacer()
                     if selectedGameIndex != -1 {
                         Button(action: {
@@ -142,23 +185,39 @@ struct StatsView: View {
                 gamePickerButton
 
                 if !averageChartData.isEmpty {
-                    ChartView(title: "Playtime by Player", data: averageChartData, chartType: .bar)
+                    let playerColors = generatePlayerColors()  // Generate colors once
+                    
+                    ChartView(title: "Playtime by Player", 
+                             data: averageChartData, 
+                             chartType: .bar,
+                             allPlayers: allPlayers,
+                             playerColors: playerColors)  // Pass the colors
                     
                     if selectedGameIndex == -1 {
-                        ChartView(title: "Playtime Over Time", data: lineChartData, chartType: .line)
+                        ChartView(title: "Playtime Over Time", 
+                                 data: lineChartData, 
+                                 chartType: .line,
+                                 allPlayers: allPlayers,
+                                 playerColors: playerColors)  // Pass the colors
                     }
                     
-                    ChartView(title: "Playtime Distribution", data: averageChartData, chartType: .pie)
-
+                    ChartView(title: "Playtime Distribution", 
+                             data: averageChartData, 
+                             chartType: .pie,
+                             allPlayers: allPlayers,
+                             playerColors: playerColors)  // Pass the colors
+                    
                     AveragePlaytimeView(averagePlaytime: averageChartData.map { $0.playTime }.reduce(0, +) / Double(averageChartData.count))
                     PlayerListingView(chartData: averageChartData, selectedGameIndex: selectedGameIndex)
                 } else {
                     Text("No data available for the selected game")
                         .padding()
+                        .themedForeground()
                 }
             }
             .padding(.vertical)
         }
+        .themedBackground()
         .sheet(isPresented: $showGamePicker) {
             gamePickerList
         }
@@ -180,11 +239,13 @@ struct StatsView: View {
         }) {
             HStack {
                 Text(selectedGameIndex == -1 ? "All Games" : "Game \(selectedGameIndex + 1)")
+                    .themedForeground()
                 Spacer()
                 Image(systemName: "chevron.down")
+                    .themedForeground()
             }
             .padding()
-            .background(Color.secondary.opacity(0.1))
+            .background(Theme.secondary.opacity(0.1))
             .cornerRadius(8)
         }
         .padding(.horizontal)
@@ -228,6 +289,7 @@ struct AveragePlaytimeView: View {
                 .font(.subheadline)
         }
         .padding(.horizontal)
+        .themedForeground()
     }
 
     private func formatTime(_ time: TimeInterval) -> String {
@@ -246,6 +308,7 @@ struct PlayerListingView: View {
             Text("Players and Playtimes")
                 .font(.headline)
                 .padding(.horizontal)
+                .themedForeground()
 
             List {
                 ForEach(chartData) { playerData in
@@ -254,10 +317,15 @@ struct PlayerListingView: View {
                         Spacer()
                         Text(formatTime(playerData.playTime))
                     }
+                    .listRowBackground(Theme.secondary)
                 }
             }
             .frame(height: 200)
+            .scrollContentBackground(.hidden)
+            .themedBackground()
         }
+        .themedBackground()
+        .themedForeground()
     }
 
     private func formatTime(_ time: TimeInterval) -> String {

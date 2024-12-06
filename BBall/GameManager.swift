@@ -24,7 +24,7 @@ class GameManager: ObservableObject {
         loadPlayers()
         loadSettings()
         //TODO: remove this
-        generateDummyData()
+//        generateDummyData()
     }
     
     // MARK: - Game Methods
@@ -159,18 +159,31 @@ class GameManager: ObservableObject {
                 // Starting the game for the first time
                 game.gameStartTime = Date()
                 game.isPaused = false
+                for playerID in game.selectedPlayerIDs {
+                    game.playerEntryTimes[playerID] = Date()
+                }
             } else if game.isPaused {
                 // Resuming the game
-                let pauseDuration = Date().timeIntervalSince(game.gameStartTime!)
-                game.totalElapsedTime += pauseDuration
                 game.gameStartTime = Date()
                 game.isPaused = false
+                for playerID in game.selectedPlayerIDs {
+                    game.playerEntryTimes[playerID] = Date()
+                }
             } else {
                 // Pausing the game
-                updatePlayerTimes(for: &game)
+                let currentTime = Date()
+                game.totalElapsedTime += currentTime.timeIntervalSince(game.gameStartTime!)
+                
+                // Update player times before pausing
+                for playerID in game.selectedPlayerIDs {
+                    if let entryTime = game.playerEntryTimes[playerID] {
+                        game.playtimes[playerID, default: 0] += currentTime.timeIntervalSince(entryTime)
+                    }
+                }
+                
                 game.isPaused = true
-                game.totalElapsedTime += Date().timeIntervalSince(game.gameStartTime!)
                 game.gameStartTime = nil
+                game.playerEntryTimes = [:]
             }
             
             games[index] = game
