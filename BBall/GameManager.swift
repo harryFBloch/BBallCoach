@@ -8,6 +8,7 @@ class GameManager: ObservableObject {
     @Published var players: [Player] = []
     @Published var settings: Settings {
         didSet {
+            print("DEBUG: Settings didSet called - about to save quarters: \(settings.targetQuartersPerPlayer)")
             saveSettings()
         }
     }
@@ -17,25 +18,44 @@ class GameManager: ObservableObject {
     private let settingsKey = "savedSettings"
     
     private init() {
-        // Initialize settings with a default value
-        self.settings = Settings()
+        print("DEBUG: GameManager init start")
         
-        loadGames()
-        loadPlayers()
+        // First initialize with default settings
+        self.settings = Settings()
+        print("DEBUG: Settings created with default values")
+        
+        // Then load any saved settings
         loadSettings()
+        print("DEBUG: Settings loaded from storage")
+        
+        // Load other data
+        loadPlayers()
+        loadGames()
+        
+        // Generate dummy data but don't modify settings
         //TODO: remove this
 //        generateDummyData()
+        
+        print("DEBUG: GameManager init end - final quarters target: \(settings.targetQuartersPerPlayer)")
     }
     
     // MARK: - Game Methods
     
     func addGame() -> GameData {
-        var newGame = GameData(from: players.map { $0.id })
+        var newGame = GameData(from: players.map { $0.id }, trackingMode: settings.trackingMode)
         newGame.isPaused = true
         newGame.gameStartTime = nil
         newGame.totalElapsedTime = 0
         newGame.playtimes = [:]
         newGame.playerEntryTimes = [:]
+        
+        // Initialize quarter participation for all players if in quarter mode
+        if settings.trackingMode == .quarters {
+            for playerID in players.map({ $0.id }) {
+                newGame.quarterParticipation[playerID] = []
+            }
+        }
+        
         games.append(newGame)
         saveGames()
         objectWillChange.send()
@@ -119,13 +139,21 @@ class GameManager: ObservableObject {
         if let savedSettings = UserDefaults.standard.data(forKey: settingsKey) {
             if let decodedSettings = try? JSONDecoder().decode(Settings.self, from: savedSettings) {
                 settings = decodedSettings
+            } else {
+                // If decoding fails, create new settings with defaults
+                settings = Settings()
             }
+        } else {
+            // If no saved settings exist, create new settings with defaults
+            settings = Settings()
         }
+        print("DEBUG: Settings loaded - target quarters: \(settings.targetQuartersPerPlayer), mode: \(settings.trackingMode)")
     }
     
     func saveSettings() {
         if let encoded = try? JSONEncoder().encode(settings) {
             UserDefaults.standard.set(encoded, forKey: settingsKey)
+            print("DEBUG: Settings saved - target quarters: \(settings.targetQuartersPerPlayer), mode: \(settings.trackingMode)")
         }
     }
     
@@ -321,6 +349,9 @@ extension GameManager {
         games.removeAll()
         players.removeAll()
         
+        // Don't modify settings here - remove any settings modifications
+        // Let's preserve the default settings or user's saved settings
+        
         // Generate players
         let playerNames = ["John Smith", "Emma Johnson", "Michael Brown", "Sophia Davis", "William Wilson", "Olivia Taylor", "James Anderson", "Ava Thomas", "Robert Martinez", "Isabella Jackson", "David White", "Mia Harris", "Joseph Thompson", "Charlotte Clark", "Charles Lewis"]
         
@@ -333,9 +364,9 @@ extension GameManager {
         let seasonStart = Calendar.current.date(byAdding: .month, value: -3, to: Date())!
         for i in 0..<20 {
             let gameDate = Calendar.current.date(byAdding: .day, value: i * 3, to: seasonStart)!
-            var game = GameData(from: players.map { $0.id })
+            var game = GameData(from: players.map { $0.id }, trackingMode: .time)
             game.gameStartTime = gameDate
-            game.totalElapsedTime = TimeInterval.random(in: 2400...3000) // 40-50 minutes (more realistic for basketball)
+            game.totalElapsedTime = TimeInterval.random(in: 2400...3000)
             game.endTime = gameDate.addingTimeInterval(game.totalElapsedTime)
             game.isPaused = true
             
@@ -346,10 +377,8 @@ extension GameManager {
             var remainingTime = game.totalElapsedTime
             for (index, playerID) in game.selectedPlayerIDs.enumerated() {
                 if index == game.selectedPlayerIDs.count - 1 {
-                    // Last player gets the remaining time
                     game.playtimes[playerID] = remainingTime
                 } else {
-                    // Generate a random play time with more variation
                     let baseTime = remainingTime / Double(game.selectedPlayerIDs.count - index)
                     let variation = Double.random(in: 0.5...1.5)
                     let playTime = min(max(baseTime * variation, 60), remainingTime - 60)
@@ -359,15 +388,6 @@ extension GameManager {
             }
             
             games.append(game)
-        }
-        
-        // Add even more variation to play times across games
-        for playerID in players.map({ $0.id }) {
-            let averagePlayTime = games.compactMap { $0.playtimes[playerID] }.reduce(0, +) / Double(games.count)
-            for i in 0..<games.count {
-                let variation = Double.random(in: 0.3...1.7) // Increased variation
-                games[i].playtimes[playerID] = min(max(averagePlayTime * variation, 30), games[i].totalElapsedTime * 0.8)
-            }
         }
         
         // Save the generated data

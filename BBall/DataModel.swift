@@ -7,6 +7,11 @@
 
 import Foundation
 
+enum TrackingMode: String, Codable {
+    case time
+    case quarters
+}
+
 struct GameData: Identifiable, Codable, Equatable, Hashable {
     let id: UUID
     var playerIDs: [UUID]
@@ -17,9 +22,11 @@ struct GameData: Identifiable, Codable, Equatable, Hashable {
     var playerEntryTimes: [UUID: Date]
     var isPaused: Bool = false
     var endTime: Date?
-    var playerPlayTimes: [UUID: TimeInterval] = [:]  // Tracks accumulated playtime for each player
+    var playerPlayTimes: [UUID: TimeInterval] = [:]
+    var quarterParticipation: [UUID: Set<Int>] = [:]
+    var trackingMode: TrackingMode
 
-    init(from playerIDs: [UUID]) {
+    init(from playerIDs: [UUID], trackingMode: TrackingMode) {
         self.id = UUID()
         self.playerIDs = playerIDs
         self.selectedPlayerIDs = []
@@ -27,6 +34,8 @@ struct GameData: Identifiable, Codable, Equatable, Hashable {
         self.totalElapsedTime = 0
         self.playtimes = [:]
         self.playerEntryTimes = [:]
+        self.quarterParticipation = Dictionary(uniqueKeysWithValues: playerIDs.map { ($0, Set<Int>()) })
+        self.trackingMode = trackingMode
     }
 
     static func == (lhs: GameData, rhs: GameData) -> Bool {
@@ -39,7 +48,9 @@ struct GameData: Identifiable, Codable, Equatable, Hashable {
                lhs.playerEntryTimes == rhs.playerEntryTimes &&
                lhs.isPaused == rhs.isPaused &&
                lhs.endTime == rhs.endTime &&
-               lhs.playerPlayTimes == rhs.playerPlayTimes
+               lhs.playerPlayTimes == rhs.playerPlayTimes &&
+               lhs.quarterParticipation == rhs.quarterParticipation &&
+               lhs.trackingMode == rhs.trackingMode
     }
 
     func hash(into hasher: inout Hasher) {
@@ -69,8 +80,15 @@ struct Player: Identifiable, Codable, Equatable {
 
 struct Settings: Codable {
     var targetPlaytime: TimeInterval
+    var trackingMode: TrackingMode
+    var targetQuartersPerPlayer: Int
+    var quarterLengthMinutes: Int
 
-    init(){
+    init() {
         targetPlaytime = 120
+        trackingMode = .time
+        targetQuartersPerPlayer = 2
+        quarterLengthMinutes = 8
+        print("DEBUG: Settings initialized with target \(targetQuartersPerPlayer) quarters per player")
     }
 }

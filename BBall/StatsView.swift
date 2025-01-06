@@ -104,31 +104,54 @@ struct StatsView: View {
     @State private var showGamePicker = false
 
     private var averageChartData: [PlayerData] {
-        // For bar and pie charts when "All Games" is selected
         if selectedGameIndex == -1 {
             let playerAverages = Dictionary(grouping: gameManager.games.flatMap { game in
-                game.playerIDs.compactMap { playerID in
-                    (playerID, game.playtimes[playerID] ?? 0)
+                game.playerIDs.compactMap { playerID -> (UUID, TimeInterval)? in
+                    guard let player = gameManager.players.first(where: { $0.id == playerID }) else {
+                        return nil
+                    }
+                    
+                    let playTime: TimeInterval
+                    if game.trackingMode == .time {
+                        playTime = game.playtimes[playerID] ?? 0
+                    } else {
+                        let quartersPlayed = game.quarterParticipation[playerID]?.count ?? 0
+                        playTime = TimeInterval(quartersPlayed * gameManager.settings.quarterLengthMinutes * 60)
+                    }
+                    return (playerID, playTime)
                 }
             }, by: { $0.0 })
-            .mapValues { playerTimes in
-                playerTimes.map { $0.1 }.reduce(0, +) / Double(playerTimes.count)
+            .mapValues { playerTimes -> TimeInterval in
+                if playerTimes.isEmpty { return 0 }
+                return playerTimes.map { $0.1 }.reduce(0, +) / TimeInterval(playerTimes.count)
             }
             
-            return playerAverages.map { (playerID, averageTime) in
-                if let player = gameManager.players.first(where: { $0.id == playerID }) {
-                    return PlayerData(name: player.name, gameIndex: -1, playTime: averageTime)
+            return playerAverages.compactMap { (playerID, averageTime) -> PlayerData? in
+                guard let player = gameManager.players.first(where: { $0.id == playerID }) else {
+                    return nil
                 }
-                return PlayerData(name: "Unknown", gameIndex: -1, playTime: averageTime)
-            }
+                return PlayerData(name: player.name, gameIndex: -1, playTime: averageTime)
+            }.sorted { $0.name < $1.name }
         } else {
-            let game = gameManager.games[selectedGameIndex]
-            return game.playerIDs.compactMap { playerID in
-                if let player = gameManager.players.first(where: { $0.id == playerID }) {
-                    return PlayerData(name: player.name, gameIndex: selectedGameIndex, playTime: game.playtimes[playerID] ?? 0)
-                }
-                return nil
+            guard selectedGameIndex < gameManager.games.count else {
+                return []
             }
+            
+            let game = gameManager.games[selectedGameIndex]
+            return game.playerIDs.compactMap { playerID -> PlayerData? in
+                guard let player = gameManager.players.first(where: { $0.id == playerID }) else {
+                    return nil
+                }
+                
+                let playTime: TimeInterval
+                if game.trackingMode == .time {
+                    playTime = game.playtimes[playerID] ?? 0
+                } else {
+                    let quartersPlayed = game.quarterParticipation[playerID]?.count ?? 0
+                    playTime = TimeInterval(quartersPlayed * gameManager.settings.quarterLengthMinutes * 60)
+                }
+                return PlayerData(name: player.name, gameIndex: selectedGameIndex, playTime: playTime)
+            }.sorted { $0.name < $1.name }
         }
     }
 
@@ -137,7 +160,15 @@ struct StatsView: View {
         gameManager.games.enumerated().flatMap { (gameIndex, game) in
             game.playerIDs.compactMap { playerID in
                 if let player = gameManager.players.first(where: { $0.id == playerID }) {
-                    return PlayerData(name: player.name, gameIndex: gameIndex, playTime: game.playtimes[playerID] ?? 0)
+                    let playTime: Double
+                    if game.trackingMode == .time {
+                        playTime = game.playtimes[playerID] ?? 0
+                    } else {
+                        // For quarter-based games, calculate time based on quarters played
+                        let quartersPlayed = game.quarterParticipation[playerID]?.count ?? 0
+                        playTime = Double(quartersPlayed * gameManager.settings.quarterLengthMinutes * 60)
+                    }
+                    return PlayerData(name: player.name, gameIndex: gameIndex, playTime: playTime)
                 }
                 return nil
             }
@@ -224,7 +255,7 @@ struct StatsView: View {
         .alert(isPresented: $showDeleteAlert) {
             Alert(
                 title: Text("Delete Game"),
-                message: Text("Are you sure you want to delete Game \(selectedGameIndex + 1)?"),
+                message: Text("Are you sure you want to delete this game?"),
                 primaryButton: .destructive(Text("Delete")) {
                     deleteSelectedGame()
                 },
@@ -238,8 +269,15 @@ struct StatsView: View {
             showGamePicker = true
         }) {
             HStack {
-                Text(selectedGameIndex == -1 ? "All Games" : "Game \(selectedGameIndex + 1)")
-                    .themedForeground()
+                if selectedGameIndex == -1 {
+                    Text("All Games")
+                } else if selectedGameIndex < gameManager.games.count,
+                          let game = gameManager.games[safe: selectedGameIndex],
+                          let date = game.endTime ?? game.gameStartTime {
+                    Text(formatGameDate(date))
+                } else {
+                    Text("Select Game")
+                }
                 Spacer()
                 Image(systemName: "chevron.down")
                     .themedForeground()
@@ -265,10 +303,21 @@ struct StatsView: View {
                     selectedGameIndex = index
                     showGamePicker = false
                 }) {
-                    Text("Game \(index + 1)")
+                    if let date = gameManager.games[index].endTime ?? gameManager.games[index].gameStartTime {
+                        Text(formatGameDate(date))
+                    } else {
+                        Text("Current Game")
+                    }
                 }
             }
         }
+    }
+
+    private func formatGameDate(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .short
+        return formatter.string(from: date)
     }
 
     private func deleteSelectedGame() {
@@ -352,6 +401,14 @@ struct PlayerWithGame: Identifiable, Hashable {
 
     static func == (lhs: PlayerWithGame, rhs: PlayerWithGame) -> Bool {
         lhs.id == rhs.id
+    }
+}
+
+// Add this extension to safely access array elements
+extension Collection {
+    /// Returns the element at the specified index if it is within bounds, otherwise nil.
+    subscript(safe index: Index) -> Element? {
+        return indices.contains(index) ? self[index] : nil
     }
 }
 
