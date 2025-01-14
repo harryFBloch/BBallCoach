@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		18E3307B2D2C72C500161689 /* Paywall.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18E3307A2D2C72C500161689 /* Paywall.swift */; };
+		18E3307D2D2D7D1200161689 /* Store.storekit in Resources */ = {isa = PBXBuildFile; fileRef = 18E3307C2D2D7D1200161689 /* Store.storekit */; };
 		18ED85712C7D0185009C1B77 /* BBallApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18ED85702C7D0185009C1B77 /* BBallApp.swift */; };
 		18ED85732C7D0185009C1B77 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18ED85722C7D0185009C1B77 /* ContentView.swift */; };
 		18ED85752C7D0187009C1B77 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 18ED85742C7D0187009C1B77 /* Assets.xcassets */; };
@@ -44,6 +46,8 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		18E3307A2D2C72C500161689 /* Paywall.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Paywall.swift; sourceTree = "<group>"; };
+		18E3307C2D2D7D1200161689 /* Store.storekit */ = {isa = PBXFileReference; lastKnownFileType = text; path = Store.storekit; sourceTree = "<group>"; };
 		18ED856D2C7D0185009C1B77 /* BBall.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = BBall.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		18ED85702C7D0185009C1B77 /* BBallApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BBallApp.swift; sourceTree = "<group>"; };
 		18ED85722C7D0185009C1B77 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
@@ -116,6 +120,7 @@
 		18ED856F2C7D0185009C1B77 /* BBall */ = {
 			isa = PBXGroup;
 			children = (
+				18E3307A2D2C72C500161689 /* Paywall.swift */,
 				18ED85B02C94ABB1009C1B77 /* Info.plist */,
 				18ED85702C7D0185009C1B77 /* BBallApp.swift */,
 				18ED85722C7D0185009C1B77 /* ContentView.swift */,
@@ -130,6 +135,7 @@
 				18ED85AA2C8A295E009C1B77 /* Theme.swift */,
 				18ED85AC2C8F2E7A009C1B77 /* TermsAndPrivacy.swift */,
 				18ED85AE2C8F3A6B009C1B77 /* ReviewAlertView.swift */,
+				18E3307C2D2D7D1200161689 /* Store.storekit */,
 			);
 			path = BBall;
 			sourceTree = "<group>";
@@ -278,6 +284,7 @@
 			files = (
 				18ED85782C7D0187009C1B77 /* Preview Assets.xcassets in Resources */,
 				18ED85752C7D0187009C1B77 /* Assets.xcassets in Resources */,
+				18E3307D2D2D7D1200161689 /* Store.storekit in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -312,6 +319,7 @@
 				18ED85A32C7FBB63009C1B77 /* GameManager.swift in Sources */,
 				18ED85A52C8105DD009C1B77 /* DataModel.swift in Sources */,
 				18ED85A72C8122F1009C1B77 /* GameView.swift in Sources */,
+				18E3307B2D2C72C500161689 /* Paywall.swift in Sources */,
 				18ED85AF2C8F3A6B009C1B77 /* ReviewAlertView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -488,7 +496,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.3;
+				MARKETING_VERSION = 1.4;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.hfb.basketball-coach";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -517,7 +525,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.3;
+				MARKETING_VERSION = 1.4;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.hfb.basketball-coach";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;

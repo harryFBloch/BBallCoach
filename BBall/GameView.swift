@@ -13,6 +13,8 @@ struct GameView: View {
     @State private var showEndGameAlert = false
     @State private var animatingPlayerID: UUID?
     @State private var currentQuarter: Int = 1
+    @State private var isSubtractMode = false
+    @State private var showPaywall = false
 
     private var game: Binding<GameData> {
         Binding(
@@ -88,7 +90,7 @@ struct GameView: View {
                     quarterControls
                     
                     if game.wrappedValue.endTime == nil {
-                        Button(action: { 
+                        Button(action: {
                             if currentQuarter >= 4 {
                                 showEndGameAlert = true
                             } else {
@@ -112,8 +114,33 @@ struct GameView: View {
                             .padding()
                     }
                 }
-
+                
                 playerCardsView
+                
+                //upgrade button
+                if !GameManager.shared.premiumUser {
+                    Button(action: {
+                        showPaywall = true
+                    }) {
+                        VStack(spacing: 4) {
+                            Text("Want To Track Players Score?")
+                                    .fontWeight(.semibold)
+                            
+                            Text("Upgrade to Premium")
+                                .font(.caption)
+                                .opacity(0.8)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding()
+                        .background(Theme.accent)
+                        .foregroundColor(Theme.text)
+                        .cornerRadius(12)
+                        .padding(.horizontal)
+                    }
+                    .sheet(isPresented: $showPaywall) {
+                        Paywall()
+                    }
+                }
             }
             .padding()
             .onAppear {
@@ -132,11 +159,36 @@ struct GameView: View {
                     }
                 }
             }
-
+            
             if showEndGameAlert {
                 endGameAlertView
             }
+            
+            // FAB for points mode
+            if GameManager.shared.premiumUser {
+            VStack {
+                HStack {
+                    Spacer()
+                    Button(action: {
+                        isSubtractMode.toggle()
+                    }) {
+                        Image(systemName: isSubtractMode ? "plus.circle.fill" : "minus.circle.fill")
+                            .font(.system(size: 24))
+                            .foregroundColor(isSubtractMode ? .red : Theme.accent)
+                            .padding(12)
+                            .background(Theme.secondary)
+                            .clipShape(Circle())
+                            .shadow(radius: 3)
+                    }
+                    .padding(.trailing)
+                }
+                Spacer()
+            }
+            .padding(.top, 10)
         }
+        }
+        .themedBackground()
+        
     }
     
     private var scoreboardView: some View {
@@ -187,7 +239,7 @@ struct GameView: View {
                     .font(.title2)
                     .padding()
                     .frame(maxWidth: .infinity)
-                    .background(buttonColor)
+                    .background(Theme.secondary)
                     .foregroundColor(Theme.text)
                     .cornerRadius(10)
             }
@@ -209,8 +261,22 @@ struct GameView: View {
     
     private var playerCardsView: some View {
         HStack {
-            PlayerCard(title: "On Court", players: inGamePlayers, backgroundColor: Theme.primary, toggleAction: togglePlayerSelection, game: game.wrappedValue, gameManager: gameManager, animatingPlayerID: $animatingPlayerID)
-            PlayerCard(title: "Bench", players: benchPlayers, backgroundColor: Theme.secondary, toggleAction: togglePlayerSelection, game: game.wrappedValue, gameManager: gameManager, animatingPlayerID: $animatingPlayerID)
+            PlayerCard(title: "On Court", 
+                      players: inGamePlayers, 
+                      backgroundColor: Theme.secondary, 
+                      toggleAction: togglePlayerSelection, 
+                      game: game.wrappedValue, 
+                      gameManager: gameManager, 
+                      animatingPlayerID: $animatingPlayerID,
+                      isSubtractMode: isSubtractMode)
+            PlayerCard(title: "Bench", 
+                      players: benchPlayers, 
+                      backgroundColor: Theme.secondary, 
+                      toggleAction: togglePlayerSelection, 
+                      game: game.wrappedValue, 
+                      gameManager: gameManager, 
+                      animatingPlayerID: $animatingPlayerID,
+                      isSubtractMode: isSubtractMode)
         }
         .padding()
     }
@@ -376,6 +442,7 @@ struct PlayerCard: View {
     let game: GameData
     let gameManager: GameManager
     @Binding var animatingPlayerID: UUID?
+    let isSubtractMode: Bool
 
     var body: some View {
         VStack {
@@ -392,7 +459,7 @@ struct PlayerCard: View {
                 Spacer()
             } else {
                 ScrollView {
-                    VStack(spacing: 10) {
+                    LazyVStack(spacing: 10) {
                         ForEach(players) { player in
                             if game.trackingMode == .time {
                                 TimeBasedPlayerRow(
@@ -400,7 +467,8 @@ struct PlayerCard: View {
                                     toggleAction: toggleAction,
                                     game: game,
                                     gameManager: gameManager,
-                                    isAnimating: animatingPlayerID == player.id
+                                    isAnimating: animatingPlayerID == player.id,
+                                    isSubtractMode: isSubtractMode
                                 )
                             } else {
                                 QuarterBasedPlayerRow(
@@ -408,7 +476,8 @@ struct PlayerCard: View {
                                     toggleAction: toggleAction,
                                     game: game,
                                     gameManager: gameManager,
-                                    isAnimating: animatingPlayerID == player.id
+                                    isAnimating: animatingPlayerID == player.id,
+                                    isSubtractMode: isSubtractMode
                                 )
                             }
                         }
@@ -429,23 +498,100 @@ struct TimeBasedPlayerRow: View {
     let game: GameData
     let gameManager: GameManager
     let isAnimating: Bool
+    let isSubtractMode: Bool
+    @State private var showPaywall = false
 
     var body: some View {
-        Button(action: { toggleAction(player) }) {
-            HStack {
-                Text(player.name)
-                    .font(.caption)
-                    .foregroundColor(playerColor)
-                Spacer()
-                Text(formatTime(gameManager.currentPlayTime(for: player, in: game)))
-                    .foregroundColor(playerColor)
+        VStack(spacing: 4) {
+            // Player info row
+            Button(action: { toggleAction(player) }) {
+                HStack {
+                    Text(player.name)
+                        .font(.caption)
+                        .fontWeight(.bold)
+                        .foregroundColor(playerColor)
+                    Spacer()
+                    Text(formatTime(gameManager.currentPlayTime(for: player, in: game)))
+                        .foregroundColor(playerColor)
+                }
             }
-            .padding(.vertical, 5)
-            .padding(.horizontal, 10)
-            .cornerRadius(5)
+            
+            // Points and controls
+            if game.endTime == nil {
+                HStack {
+                    Spacer()
+                    if gameManager.premiumUser {
+                        Text("\(gameManager.getPoints(for: player.id, in: game))pts")
+                            .font(.caption)
+                            .foregroundColor(Theme.text)
+                        if isSubtractMode {
+                            Button(action: {
+                                gameManager.addPoints(points: -2, for: player.id, in: game.id)
+                            }) {
+                                Text("-2")
+                                    .font(.caption)
+                                    .padding(6)
+                                    .background(Color.red)
+                                    .foregroundColor(Theme.text)
+                                    .cornerRadius(4)
+                            }
+                            
+                            Button(action: {
+                                gameManager.addPoints(points: -3, for: player.id, in: game.id)
+                            }) {
+                                Text("-3")
+                                    .font(.caption)
+                                    .padding(6)
+                                    .background(Color.red)
+                                    .foregroundColor(Theme.text)
+                                    .cornerRadius(4)
+                            }
+                        } else {
+                            Button(action: {
+                                gameManager.addPoints(points: 2, for: player.id, in: game.id)
+                            }) {
+                                Text("+2")
+                                    .font(.caption)
+                                    .padding(6)
+                                    .background(Theme.accent)
+                                    .foregroundColor(Theme.text)
+                                    .cornerRadius(4)
+                            }
+                            
+                            Button(action: {
+                                gameManager.addPoints(points: 3, for: player.id, in: game.id)
+                            }) {
+                                Text("+3")
+                                    .font(.caption)
+                                    .padding(6)
+                                    .background(Theme.accent)
+                                    .foregroundColor(Theme.text)
+                                    .cornerRadius(4)
+                                    .lineLimit(1)
+                                    .fixedSize()
+                            }
+                        }
+                    }
+                    Spacer()
+                }
+            } else {
+                HStack {
+                    Spacer()
+                    Text("\(gameManager.getPoints(for: player.id, in: game))pts")
+                        .font(.caption)
+                        .foregroundColor(Theme.text)
+                }
+            }
         }
+        .padding(.vertical, 5)
+        .padding(.horizontal, 10)
+        .background(Theme.accent.opacity(0.3))
+        .cornerRadius(5)
         .scaleEffect(isAnimating ? 1.05 : 1)
         .animation(.spring(response: 0.3, dampingFraction: 0.6, blendDuration: 0), value: isAnimating)
+        .sheet(isPresented: $showPaywall) {
+            Paywall()
+        }
     }
 
     private var playerColor: Color {
@@ -474,32 +620,119 @@ struct QuarterBasedPlayerRow: View {
     let game: GameData
     let gameManager: GameManager
     let isAnimating: Bool
+    let isSubtractMode: Bool
+    @State private var showPaywall = false
 
     var body: some View {
-        Button(action: { toggleAction(player) }) {
-            HStack(spacing: 8) {
-                Text(player.name)
-                    .font(.caption)
-                    .foregroundColor(playerColor)
-                
-                Spacer()
-                
-                // Quarter indicators
-                HStack(spacing: 4) {
-                    ForEach(1...4, id: \.self) { quarter in
-                        Circle()
-                            .fill(game.quarterParticipation[player.id]?.contains(quarter) == true ? Theme.accent : Theme.secondary)
-                            .frame(width: 8, height: 8)
+        VStack(spacing: 4) {
+            // Player info row
+            Button(action: { toggleAction(player) }) {
+                HStack(spacing: 8) {
+                    Text(player.name)
+                        .font(.subheadline)
+                        .foregroundColor(playerColor)
+                    
+                    Spacer()
+                    
+                    // Quarter indicators
+                    HStack(spacing: 4) {
+                        ForEach(1...4, id: \.self) { quarter in
+                            Circle()
+                                .fill(game.quarterParticipation[player.id]?.contains(quarter) == true ? Theme.accent : Theme.secondary)
+                                .frame(width: 8, height: 8)
+                        }
                     }
                 }
             }
-            .padding(.vertical, 5)
-            .padding(.horizontal, 10)
-            .background(game.selectedPlayerIDs.contains(player.id) ? Theme.accent.opacity(0.2) : Color.clear)
-            .cornerRadius(5)
+            
+            // Points and controls
+            if game.endTime == nil {
+                HStack {
+                    Spacer()
+                    Text("\(gameManager.getPoints(for: player.id, in: game))pts")
+                        .font(.caption)
+                        .foregroundColor(Theme.text)
+                    
+                    if gameManager.premiumUser {
+                        if isSubtractMode {
+                            Button(action: {
+                                gameManager.addPoints(points: -2, for: player.id, in: game.id)
+                            }) {
+                                Text("-2")
+                                    .font(.caption)
+                                    .padding(6)
+                                    .background(Color.red)
+                                    .foregroundColor(Theme.text)
+                                    .cornerRadius(4)
+                            }
+                            
+                            Button(action: {
+                                gameManager.addPoints(points: -3, for: player.id, in: game.id)
+                            }) {
+                                Text("-3")
+                                    .font(.caption)
+                                    .padding(6)
+                                    .background(Color.red)
+                                    .foregroundColor(Theme.text)
+                                    .cornerRadius(4)
+                            }
+                        } else {
+                            Button(action: {
+                                gameManager.addPoints(points: 2, for: player.id, in: game.id)
+                            }) {
+                                Text("+2")
+                                    .font(.caption)
+                                    .padding(6)
+                                    .background(Theme.accent)
+                                    .foregroundColor(Theme.text)
+                                    .cornerRadius(4)
+                            }
+                            
+                            Button(action: {
+                                gameManager.addPoints(points: 3, for: player.id, in: game.id)
+                            }) {
+                                Text("+3")
+                                    .font(.caption)
+                                    .padding(6)
+                                    .background(Theme.accent)
+                                    .foregroundColor(Theme.text)
+                                    .cornerRadius(4)
+                                    .lineLimit(1)
+                                    .fixedSize()
+                            }
+                        }
+                    } else {
+                        Button(action: {
+                            showPaywall = true
+                        }) {
+                            Text("Add Points")
+                                .font(.caption)
+                                .padding(4)
+                                .background(Theme.accent)
+                                .foregroundColor(Theme.text)
+                                .cornerRadius(4)
+                        }
+                    }
+                    Spacer()
+                }
+            } else {
+                HStack {
+                    Spacer()
+                    Text("\(gameManager.getPoints(for: player.id, in: game))pts")
+                        .font(.caption)
+                        .foregroundColor(Theme.text)
+                }
+            }
         }
+        .padding(.vertical, 5)
+        .padding(.horizontal, 10)
+        .background(game.selectedPlayerIDs.contains(player.id) ? Theme.accent.opacity(0.2) : Color.clear)
+        .cornerRadius(5)
         .scaleEffect(isAnimating ? 1.05 : 1)
         .animation(.spring(response: 0.3, dampingFraction: 0.6, blendDuration: 0), value: isAnimating)
+        .sheet(isPresented: $showPaywall) {
+            Paywall()
+        }
     }
 
     private var quartersPlayed: Int {
@@ -544,6 +777,32 @@ struct AnimatedDigit: View {
         .onAppear {
             offset = digit == previousDigit ? 0 : -32
         }
+    }
+}
+
+struct GameView_Previews: PreviewProvider {
+    static var previews: some View {
+        let manager = GameManager.shared
+        manager.premiumUser = true
+        
+        // Reset any existing data
+        manager.games.removeAll()
+        manager.players.removeAll()
+        
+        // Add test players
+        manager.addPlayer(Player(name: "John Smith"))
+        manager.addPlayer(Player(name: "Emma Johnson"))
+        manager.addPlayer(Player(name: "Michael Brown"))
+        
+        // Create and setup game
+        let game = manager.addGame()
+        if var updatedGame = manager.games.first {
+            updatedGame.selectedPlayerIDs = [manager.players[0].id, manager.players[1].id]
+            manager.updateGame(updatedGame)
+        }
+        
+        return GameView(gameID: game.id)
+            .environmentObject(manager)
     }
 }
 

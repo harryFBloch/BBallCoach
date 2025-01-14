@@ -4,6 +4,7 @@ import Combine
 class GameManager: ObservableObject {
     static let shared = GameManager()
     
+    @Published var premiumUser = false
     @Published var games: [GameData] = []
     @Published var players: [Player] = []
     @Published var settings: Settings {
@@ -17,26 +18,15 @@ class GameManager: ObservableObject {
     private let playersKey = "savedPlayers"
     private let settingsKey = "savedSettings"
     
-    private init() {
-        print("DEBUG: GameManager init start")
-        
-        // First initialize with default settings
+    // Add a preview-only initializer
+    init(preview: Bool = false) {
         self.settings = Settings()
-        print("DEBUG: Settings created with default values")
-        
-        // Then load any saved settings
-        loadSettings()
-        print("DEBUG: Settings loaded from storage")
-        
-        // Load other data
-        loadPlayers()
-        loadGames()
-        
-        // Generate dummy data but don't modify settings
-        //TODO: remove this
-//        generateDummyData()
-        
-        print("DEBUG: GameManager init end - final quarters target: \(settings.targetQuartersPerPlayer)")
+        if !preview {
+            loadSettings()
+            loadPlayers()
+            loadGames()
+//            generateDummyData()
+        }
     }
     
     // MARK: - Game Methods
@@ -326,6 +316,15 @@ class GameManager: ObservableObject {
         game.endTime = Date()
         game.isPaused = true
         game.gameStartTime = nil
+        
+        // Update total points for each player when game ends
+        for (playerID, points) in game.playerPoints {
+            if let playerIndex = players.firstIndex(where: { $0.id == playerID }) {
+                players[playerIndex].totalPoints += points
+            }
+        }
+        
+        savePlayers() // Save updated player stats
         updateGame(game)
     }
     
@@ -341,6 +340,30 @@ class GameManager: ObservableObject {
             }
         }
     }
+    
+    // Add points for a player in a game
+    func addPoints(points: Int, for playerID: UUID, in gameID: UUID) {
+        if let gameIndex = games.firstIndex(where: { $0.id == gameID }) {
+            var game = games[gameIndex]
+            game.playerPoints[playerID, default: 0] += points
+            games[gameIndex] = game
+            saveGames()
+            objectWillChange.send()
+        }
+    }
+    
+    // Get points for a player in a game
+    func getPoints(for playerID: UUID, in game: GameData) -> Int {
+        return game.playerPoints[playerID] ?? 0
+    }
+    
+    // Get total points for a player across all games
+    func getTotalPoints(for playerID: UUID) -> Int {
+        if let player = players.first(where: { $0.id == playerID }) {
+            return player.totalPoints
+        }
+        return 0
+    }
 }
 
 extension GameManager {
@@ -348,9 +371,6 @@ extension GameManager {
         // Clear existing data
         games.removeAll()
         players.removeAll()
-        
-        // Don't modify settings here - remove any settings modifications
-        // Let's preserve the default settings or user's saved settings
         
         // Generate players
         let playerNames = ["John Smith", "Emma Johnson", "Michael Brown", "Sophia Davis", "William Wilson", "Olivia Taylor", "James Anderson", "Ava Thomas", "Robert Martinez", "Isabella Jackson", "David White", "Mia Harris", "Joseph Thompson", "Charlotte Clark", "Charles Lewis"]
@@ -385,9 +405,22 @@ extension GameManager {
                     game.playtimes[playerID] = playTime
                     remainingTime -= playTime
                 }
+                
+                // Generate random points for each player (more playtime = more likely to score more)
+                let playTimeMinutes = game.playtimes[playerID]! / 60
+                let basePoints = Int(playTimeMinutes / 3) // On average, a point every 3 minutes
+                let pointsVariation = Int.random(in: -2...4) // Add some randomness
+                game.playerPoints[playerID] = max(0, basePoints + pointsVariation)
             }
             
             games.append(game)
+            
+            // Update total points for each player
+            for (playerID, points) in game.playerPoints {
+                if let playerIndex = players.firstIndex(where: { $0.id == playerID }) {
+                    players[playerIndex].totalPoints += points
+                }
+            }
         }
         
         // Save the generated data

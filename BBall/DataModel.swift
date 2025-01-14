@@ -25,6 +25,7 @@ struct GameData: Identifiable, Codable, Equatable, Hashable {
     var playerPlayTimes: [UUID: TimeInterval] = [:]
     var quarterParticipation: [UUID: Set<Int>] = [:]
     var trackingMode: TrackingMode
+    var playerPoints: [UUID: Int] = [:]
 
     init(from playerIDs: [UUID], trackingMode: TrackingMode) {
         self.id = UUID()
@@ -36,6 +37,7 @@ struct GameData: Identifiable, Codable, Equatable, Hashable {
         self.playerEntryTimes = [:]
         self.quarterParticipation = Dictionary(uniqueKeysWithValues: playerIDs.map { ($0, Set<Int>()) })
         self.trackingMode = trackingMode
+        self.playerPoints = Dictionary(uniqueKeysWithValues: playerIDs.map { ($0, 0) })
     }
 
     static func == (lhs: GameData, rhs: GameData) -> Bool {
@@ -50,7 +52,8 @@ struct GameData: Identifiable, Codable, Equatable, Hashable {
                lhs.endTime == rhs.endTime &&
                lhs.playerPlayTimes == rhs.playerPlayTimes &&
                lhs.quarterParticipation == rhs.quarterParticipation &&
-               lhs.trackingMode == rhs.trackingMode
+               lhs.trackingMode == rhs.trackingMode &&
+               lhs.playerPoints == rhs.playerPoints
     }
 
     func hash(into hasher: inout Hasher) {
@@ -59,22 +62,24 @@ struct GameData: Identifiable, Codable, Equatable, Hashable {
 }
 
 struct Player: Identifiable, Codable, Equatable {
-    let id: UUID // Make id non-optional for decoding
+    let id: UUID
     var name: String
-    var playTime: TimeInterval = 0 // Track playtime in seconds
-    var entryTime: Date? // Track when the player entered the game
+    var playTime: TimeInterval = 0
+    var entryTime: Date?
+    var totalPoints: Int = 0
 
-    // Custom initializer to set id
     init(name: String) {
         self.id = UUID()
         self.name = name
+        self.totalPoints = 0
     }
 
     static func == (lhs: Player, rhs: Player) -> Bool {
         return lhs.id == rhs.id &&
                lhs.name == rhs.name &&
                lhs.playTime == rhs.playTime &&
-               lhs.entryTime == rhs.entryTime
+               lhs.entryTime == rhs.entryTime &&
+               lhs.totalPoints == rhs.totalPoints
     }
 }
 

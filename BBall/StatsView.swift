@@ -1,11 +1,13 @@
 import SwiftUI
 import Charts
+import StoreKit
 
 struct PlayerData: Identifiable {
     let id = UUID()
     let name: String
     let gameIndex: Int
-    let playTime: Double
+    let playTime: TimeInterval
+    let points: Int
 }
 
 struct ChartView: View {
@@ -14,6 +16,7 @@ struct ChartView: View {
     let chartType: ChartType
     let allPlayers: [String]
     let playerColors: [String: Color]
+    let selectedStat: StatsView.StatType
 
     enum ChartType {
         case bar, line, pie
@@ -31,7 +34,8 @@ struct ChartView: View {
                 Chart(data) { player in
                     BarMark(
                         x: .value("Player", player.name),
-                        y: .value("Time", player.playTime)
+                        y: .value(selectedStat == .playTime ? "Time" : "Points",
+                                selectedStat == .playTime ? player.playTime / 60 : Double(player.points))
                     )
                     .foregroundStyle(by: .value("Player", player.name))
                 }
@@ -52,12 +56,14 @@ struct ChartView: View {
                 Chart(data) { player in
                     LineMark(
                         x: .value("Game", player.gameIndex),
-                        y: .value("Time", player.playTime)
+                        y: .value(selectedStat == .playTime ? "Time" : "Points",
+                                selectedStat == .playTime ? player.playTime / 60 : Double(player.points))
                     )
                     .foregroundStyle(by: .value("Player", player.name))
                     PointMark(
                         x: .value("Game", player.gameIndex),
-                        y: .value("Time", player.playTime)
+                        y: .value(selectedStat == .playTime ? "Time" : "Points",
+                                selectedStat == .playTime ? player.playTime / 60 : Double(player.points))
                     )
                     .foregroundStyle(by: .value("Player", player.name))
                 }
@@ -80,7 +86,8 @@ struct ChartView: View {
             case .pie:
                 Chart(data) { player in
                     SectorMark(
-                        angle: .value("Time", player.playTime),
+                        angle: .value(selectedStat == .playTime ? "Time" : "Points",
+                                    selectedStat == .playTime ? player.playTime : Double(player.points)),
                         innerRadius: .ratio(0.618),
                         angularInset: 1.5
                     )
@@ -97,81 +104,60 @@ struct ChartView: View {
     }
 }
 
+struct PremiumUpgradeButton: View {
+    @State private var showPaywall = false
+    
+    var body: some View {
+        Button(action: {
+            showPaywall = true
+        }) {
+            VStack(spacing: 4) {
+                HStack {
+                    Image(systemName: "crown.fill")
+                        .foregroundColor(.yellow)
+                    Text("Upgrade to Premium")
+                        .fontWeight(.semibold)
+                    Image(systemName: "crown.fill")
+                        .foregroundColor(.yellow)
+                }
+                Text("Track scores and unlock advanced stats")
+                    .font(.caption)
+                    .opacity(0.8)
+            }
+            .frame(maxWidth: .infinity)
+            .padding()
+            .background(Theme.accent)
+            .foregroundColor(Theme.text)
+            .cornerRadius(12)
+            .padding(.horizontal)
+        }
+        .sheet(isPresented: $showPaywall) {
+            Paywall()
+        }
+    }
+}
+
 struct StatsView: View {
     @ObservedObject var gameManager: GameManager
     @State private var selectedGameIndex: Int = -1
     @State private var showDeleteAlert = false
     @State private var showGamePicker = false
-
-    private var averageChartData: [PlayerData] {
-        if selectedGameIndex == -1 {
-            let playerAverages = Dictionary(grouping: gameManager.games.flatMap { game in
-                game.playerIDs.compactMap { playerID -> (UUID, TimeInterval)? in
-                    guard let player = gameManager.players.first(where: { $0.id == playerID }) else {
-                        return nil
-                    }
-                    
-                    let playTime: TimeInterval
-                    if game.trackingMode == .time {
-                        playTime = game.playtimes[playerID] ?? 0
-                    } else {
-                        let quartersPlayed = game.quarterParticipation[playerID]?.count ?? 0
-                        playTime = TimeInterval(quartersPlayed * gameManager.settings.quarterLengthMinutes * 60)
-                    }
-                    return (playerID, playTime)
-                }
-            }, by: { $0.0 })
-            .mapValues { playerTimes -> TimeInterval in
-                if playerTimes.isEmpty { return 0 }
-                return playerTimes.map { $0.1 }.reduce(0, +) / TimeInterval(playerTimes.count)
-            }
-            
-            return playerAverages.compactMap { (playerID, averageTime) -> PlayerData? in
-                guard let player = gameManager.players.first(where: { $0.id == playerID }) else {
-                    return nil
-                }
-                return PlayerData(name: player.name, gameIndex: -1, playTime: averageTime)
-            }.sorted { $0.name < $1.name }
-        } else {
-            guard selectedGameIndex < gameManager.games.count else {
-                return []
-            }
-            
-            let game = gameManager.games[selectedGameIndex]
-            return game.playerIDs.compactMap { playerID -> PlayerData? in
-                guard let player = gameManager.players.first(where: { $0.id == playerID }) else {
-                    return nil
-                }
-                
-                let playTime: TimeInterval
-                if game.trackingMode == .time {
-                    playTime = game.playtimes[playerID] ?? 0
-                } else {
-                    let quartersPlayed = game.quarterParticipation[playerID]?.count ?? 0
-                    playTime = TimeInterval(quartersPlayed * gameManager.settings.quarterLengthMinutes * 60)
-                }
-                return PlayerData(name: player.name, gameIndex: selectedGameIndex, playTime: playTime)
-            }.sorted { $0.name < $1.name }
-        }
+    @State private var selectedStat: StatType = .playTime
+    @State private var showPaywall = false
+    
+    enum StatType {
+        case playTime
+        case points
     }
 
-    private var lineChartData: [PlayerData] {
-        // For line chart when "All Games" is selected
-        gameManager.games.enumerated().flatMap { (gameIndex, game) in
-            game.playerIDs.compactMap { playerID in
-                if let player = gameManager.players.first(where: { $0.id == playerID }) {
-                    let playTime: Double
-                    if game.trackingMode == .time {
-                        playTime = game.playtimes[playerID] ?? 0
-                    } else {
-                        // For quarter-based games, calculate time based on quarters played
-                        let quartersPlayed = game.quarterParticipation[playerID]?.count ?? 0
-                        playTime = Double(quartersPlayed * gameManager.settings.quarterLengthMinutes * 60)
-                    }
-                    return PlayerData(name: player.name, gameIndex: gameIndex, playTime: playTime)
-                }
-                return nil
-            }
+    // Add sorted games property
+    private var sortedGames: [(index: Int, game: GameData)] {
+        gameManager.games.enumerated().map { (index, game) in
+            (index: index, game: game)
+        }.sorted { first, second in
+            let firstDate = first.game.endTime ?? first.game.gameStartTime ?? Date.distantPast
+            let secondDate = second.game.endTime ?? second.game.gameStartTime ?? Date.distantPast
+            return firstDate > secondDate
         }
     }
 
@@ -194,9 +180,99 @@ struct StatsView: View {
         return colors
     }
 
+    private var averageChartData: [PlayerData] {
+        if selectedGameIndex == -1 {
+            let playerStats = Dictionary(grouping: gameManager.games.flatMap { game in
+                game.playerIDs.compactMap { playerID -> (UUID, TimeInterval, Int)? in
+                    guard let player = gameManager.players.first(where: { $0.id == playerID }) else {
+                        return nil
+                    }
+                    
+                    let playTime: TimeInterval
+                    if game.trackingMode == .time {
+                        playTime = game.playtimes[playerID] ?? 0
+                    } else {
+                        let quartersPlayed = game.quarterParticipation[playerID]?.count ?? 0
+                        playTime = TimeInterval(quartersPlayed * gameManager.settings.quarterLengthMinutes * 60)
+                    }
+                    
+                    let points = game.playerPoints[playerID] ?? 0
+                    return (playerID, playTime, points)
+                }
+            }, by: { $0.0 })
+            
+            return playerStats.compactMap { (playerID, stats) -> PlayerData? in
+                guard let player = gameManager.players.first(where: { $0.id == playerID }) else {
+                    return nil
+                }
+                
+                let averagePlayTime = stats.map { $0.1 }.reduce(0, +) / Double(stats.count)
+                let averagePoints = Double(stats.map { $0.2 }.reduce(0, +)) / Double(stats.count)
+                
+                return PlayerData(
+                    name: player.name,
+                    gameIndex: -1,
+                    playTime: averagePlayTime,
+                    points: Int(round(averagePoints))
+                )
+            }.sorted { $0.name < $1.name }
+        } else {
+            let game = gameManager.games[selectedGameIndex]
+            return game.playerIDs.compactMap { playerID in
+                guard let player = gameManager.players.first(where: { $0.id == playerID }) else {
+                    return nil
+                }
+                
+                let playTime: TimeInterval
+                if game.trackingMode == .time {
+                    playTime = game.playtimes[playerID] ?? 0
+                } else {
+                    let quartersPlayed = game.quarterParticipation[playerID]?.count ?? 0
+                    playTime = TimeInterval(quartersPlayed * gameManager.settings.quarterLengthMinutes * 60)
+                }
+                
+                let points = game.playerPoints[playerID] ?? 0
+                return PlayerData(
+                    name: player.name,
+                    gameIndex: selectedGameIndex,
+                    playTime: playTime,
+                    points: points
+                )
+            }.sorted { $0.name < $1.name }
+        }
+    }
+
+    private var lineChartData: [PlayerData] {
+        gameManager.games.enumerated().flatMap { (gameIndex, game) in
+            game.playerIDs.compactMap { playerID in
+                if let player = gameManager.players.first(where: { $0.id == playerID }) {
+                    let playTime: Double
+                    if game.trackingMode == .time {
+                        playTime = game.playtimes[playerID] ?? 0
+                    } else {
+                        let quartersPlayed = game.quarterParticipation[playerID]?.count ?? 0
+                        playTime = Double(quartersPlayed * gameManager.settings.quarterLengthMinutes * 60)
+                    }
+                    let points = game.playerPoints[playerID] ?? 0
+                    return PlayerData(
+                        name: player.name,
+                        gameIndex: gameIndex,
+                        playTime: playTime,
+                        points: points
+                    )
+                }
+                return nil
+            }
+        }
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
+                if !gameManager.premiumUser {
+                    PremiumUpgradeButton()
+                }
+                
                 HStack {
                     Text("Player Stats")
                         .font(.largeTitle)
@@ -213,33 +289,54 @@ struct StatsView: View {
                 }
                 .padding(.horizontal)
 
+                Picker("Stat Type", selection: $selectedStat) {
+                    Text("Play Time").tag(StatType.playTime)
+                    Text("Points").tag(StatType.points)
+                }
+                .pickerStyle(SegmentedPickerStyle())
+                .padding()
+                .onChange(of: selectedStat) { _, newValue in
+                    if newValue == .points && !gameManager.premiumUser {
+                        selectedStat = .playTime
+                        showPaywall = true
+                    }
+                }
+
                 gamePickerButton
 
                 if !averageChartData.isEmpty {
                     let playerColors = generatePlayerColors()  // Generate colors once
                     
-                    ChartView(title: "Playtime by Player", 
+                    ChartView(title: selectedStat == .playTime ? "Playtime by Player" : "Points by Player", 
                              data: averageChartData, 
                              chartType: .bar,
                              allPlayers: allPlayers,
-                             playerColors: playerColors)  // Pass the colors
+                             playerColors: playerColors,
+                             selectedStat: selectedStat)
                     
                     if selectedGameIndex == -1 {
-                        ChartView(title: "Playtime Over Time", 
+                        ChartView(title: selectedStat == .playTime ? "Playtime Over Time" : "Points Over Time", 
                                  data: lineChartData, 
                                  chartType: .line,
                                  allPlayers: allPlayers,
-                                 playerColors: playerColors)  // Pass the colors
+                                 playerColors: playerColors,
+                                 selectedStat: selectedStat)
                     }
                     
-                    ChartView(title: "Playtime Distribution", 
+                    ChartView(title: selectedStat == .playTime ? "Playtime Distribution" : "Points Distribution", 
                              data: averageChartData, 
                              chartType: .pie,
                              allPlayers: allPlayers,
-                             playerColors: playerColors)  // Pass the colors
+                             playerColors: playerColors,
+                             selectedStat: selectedStat)
                     
-                    AveragePlaytimeView(averagePlaytime: averageChartData.map { $0.playTime }.reduce(0, +) / Double(averageChartData.count))
-                    PlayerListingView(chartData: averageChartData, selectedGameIndex: selectedGameIndex)
+                    if selectedStat == .playTime {
+                        AveragePlaytimeView(averagePlaytime: averageChartData.map { $0.playTime }.reduce(0, +) / Double(averageChartData.count))
+                    } else {
+                        AveragePointsView(averagePoints: Double(averageChartData.map { $0.points }.reduce(0, +)) / Double(averageChartData.count))
+                    }
+                    
+                    PlayerListingView(chartData: averageChartData, selectedGameIndex: selectedGameIndex, selectedStat: selectedStat)
                 } else {
                     Text("No data available for the selected game")
                         .padding()
@@ -251,6 +348,9 @@ struct StatsView: View {
         .themedBackground()
         .sheet(isPresented: $showGamePicker) {
             gamePickerList
+        }
+        .sheet(isPresented: $showPaywall) {
+            Paywall()
         }
         .alert(isPresented: $showDeleteAlert) {
             Alert(
@@ -288,7 +388,7 @@ struct StatsView: View {
         }
         .padding(.horizontal)
     }
-
+    
     private var gamePickerList: some View {
         List {
             Button(action: {
@@ -298,12 +398,12 @@ struct StatsView: View {
                 Text("All Games")
             }
 
-            ForEach(gameManager.games.indices, id: \.self) { index in
+            ForEach(sortedGames, id: \.index) { indexedGame in
                 Button(action: {
-                    selectedGameIndex = index
+                    selectedGameIndex = indexedGame.index
                     showGamePicker = false
                 }) {
-                    if let date = gameManager.games[index].endTime ?? gameManager.games[index].gameStartTime {
+                    if let date = indexedGame.game.endTime ?? indexedGame.game.gameStartTime {
                         Text(formatGameDate(date))
                     } else {
                         Text("Current Game")
@@ -348,13 +448,29 @@ struct AveragePlaytimeView: View {
     }
 }
 
+struct AveragePointsView: View {
+    let averagePoints: Double
+
+    var body: some View {
+        HStack {
+            Text("Average Points:")
+                .font(.headline)
+            Text(String(format: "%.1f", averagePoints))
+                .font(.subheadline)
+        }
+        .padding(.horizontal)
+        .themedForeground()
+    }
+}
+
 struct PlayerListingView: View {
     let chartData: [PlayerData]
     let selectedGameIndex: Int
+    let selectedStat: StatsView.StatType
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Players and Playtimes")
+            Text(selectedStat == .playTime ? "Players and Playtimes" : "Players and Points")
                 .font(.headline)
                 .padding(.horizontal)
                 .themedForeground()
@@ -364,7 +480,11 @@ struct PlayerListingView: View {
                     HStack {
                         Text("\(playerData.name) \(selectedGameIndex == -1 ? "(Avg)" : "(Game \(playerData.gameIndex + 1))")")
                         Spacer()
-                        Text(formatTime(playerData.playTime))
+                        if selectedStat == .playTime {
+                            Text(formatTime(playerData.playTime))
+                        } else {
+                            Text("\(playerData.points) pts")
+                        }
                     }
                     .listRowBackground(Theme.secondary)
                 }
@@ -409,6 +529,71 @@ extension Collection {
     /// Returns the element at the specified index if it is within bounds, otherwise nil.
     subscript(safe index: Index) -> Element? {
         return indices.contains(index) ? self[index] : nil
+    }
+}
+
+struct GamePickerView: View {
+    @Binding var selectedGameIndex: Int
+    let gameManager: GameManager
+    @Environment(\.dismiss) private var dismiss
+
+    private var sortedGames: [(index: Int, game: GameData)] {
+        gameManager.games.enumerated().map { (index, game) in
+            (index: index, game: game)
+        }.sorted { first, second in
+            let firstDate = first.game.endTime ?? first.game.gameStartTime ?? Date.distantPast
+            let secondDate = second.game.endTime ?? second.game.gameStartTime ?? Date.distantPast
+            return firstDate > secondDate
+        }
+    }
+
+    var body: some View {
+        NavigationView {
+            List {
+                Button(action: {
+                    selectedGameIndex = -1
+                    dismiss()
+                }) {
+                    Text("All Games")
+                        .themedForeground()
+                }
+                .listRowBackground(Theme.secondary)
+
+                ForEach(sortedGames, id: \.index) { indexedGame in
+                    Button(action: {
+                        selectedGameIndex = indexedGame.index
+                        dismiss()
+                    }) {
+                        if let date = indexedGame.game.endTime ?? indexedGame.game.gameStartTime {
+                            Text(formatDate(date))
+                                .themedForeground()
+                        } else {
+                            Text("Current Game")
+                                .themedForeground()
+                        }
+                    }
+                    .listRowBackground(Theme.secondary)
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .themedBackground()
+            .navigationTitle("Select Game")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button("Done") {
+                        dismiss()
+                    }
+                }
+            }
+        }
+    }
+
+    private func formatDate(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .short
+        return formatter.string(from: date)
     }
 }
 
