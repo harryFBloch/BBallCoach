@@ -27,6 +27,8 @@ struct PlayerListView: View {
                     .themedButton()
                 }
                 .padding(.horizontal)
+                
+                PremiumUpgradeButton()
 
                 ForEach(gameManager.players) { player in
                     HStack {
@@ -68,6 +70,7 @@ struct GameListView: View {
             VStack(alignment: .leading, spacing: 15) {
                 addGameButton
                 gameList
+                PremiumUpgradeButton()
             }
             .animation(.spring(), value: gameManager.games)
         }
@@ -99,10 +102,24 @@ struct GameListView: View {
     }
 
     private var addGameButton: some View {
-        Button(action: addNewGame) {
+        let hasActiveGame = gameManager.games.contains { game in
+            game.endTime == nil && game.gameStartTime != nil
+        }
+        
+        return Button(action: {
+            if hasActiveGame {
+                // Find and navigate to the active game
+                if let activeGame = gameManager.games.first(where: { $0.endTime == nil && $0.gameStartTime != nil }) {
+                    selectedGame = activeGame
+                }
+            } else {
+                // Create a new game
+                addNewGame()
+            }
+        }) {
             HStack {
-                Image(systemName: "plus")
-                Text("New Game")
+                Image(systemName: hasActiveGame ? "play" : "plus")
+                Text(hasActiveGame ? "Continue Game" : "New Game")
             }
             .frame(maxWidth: .infinity)
             .themedButton()
@@ -180,4 +197,9 @@ struct GameListView: View {
     private func gameIndex(for game: GameData) -> Int {
         gameManager.games.firstIndex(where: { $0.id == game.id })! + 1
     }
+}
+
+
+#Preview {
+    ContentView()
 }

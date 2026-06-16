@@ -23,7 +23,14 @@ struct Theme {
 
   // Helper to convert hex to Color
     static func hex(_ hex: String) -> Color {
-        let scanner = Scanner(string: hex)
+        var hexString = hex.trimmingCharacters(in: .whitespacesAndNewlines)
+        
+        // Remove # if present
+        if hexString.hasPrefix("#") {
+            hexString.removeFirst()
+        }
+        
+        let scanner = Scanner(string: hexString)
         var rgbValue: UInt64 = 0
         scanner.scanHexInt64(&rgbValue)
         
@@ -33,7 +40,81 @@ struct Theme {
         
         return Color(red: r, green: g, blue: b)
     }
+    
+    // Helper to convert Color to hex string
+    static func hexString(from color: Color) -> String {
+        #if canImport(UIKit)
+        let uiColor = UIColor(color)
+        var red: CGFloat = 0
+        var green: CGFloat = 0
+        var blue: CGFloat = 0
+        var alpha: CGFloat = 0
+        
+        uiColor.getRed(&red, green: &green, blue: &blue, alpha: &alpha)
+        
+        let r = Int(red * 255)
+        let g = Int(green * 255)
+        let b = Int(blue * 255)
+        
+        return String(format: "#%02X%02X%02X", r, g, b)
+        #else
+        return "#00FF00"  // Default to green if not UIKit
+        #endif
+    }
 
+    // Helper to convert color string (hex or name) to Color object
+    static func colorFromString(_ colorString: String) -> Color {
+        // Check if it's a hex color
+        if colorString.hasPrefix("#") {
+            return hex(colorString)
+        }
+        
+        // Otherwise treat as color name
+        switch colorString.lowercased() {
+        case "green": return .green
+        case "yellow": return .yellow
+        case "red": return .red
+        case "blue": return .blue
+        case "orange": return .orange
+        case "purple": return .purple
+        case "pink": return .pink
+        case "cyan": return .cyan
+        case "mint": return .mint
+        case "teal": return .teal
+        case "indigo": return .indigo
+        case "brown": return .brown
+        default: 
+            // If it looks like hex without #, try adding it
+            if colorString.count == 6 {
+                return hex("#" + colorString)
+            }
+            return .green  // Default fallback
+        }
+    }
+    
+    // Deprecated: Use colorFromString instead
+    static func colorFromName(_ name: String) -> Color {
+        return colorFromString(name)
+    }
+    
+    // Helper to get all available color options
+    static func availableColors() -> [(name: String, color: Color)] {
+        return [
+            ("green", .green),
+            ("yellow", .yellow),
+            ("red", .red),
+            ("blue", .blue),
+            ("orange", .orange),
+            ("purple", .purple),
+            ("pink", .pink),
+            ("cyan", .cyan),
+            ("mint", .mint),
+            ("teal", .teal),
+            ("indigo", .indigo),
+            ("brown", .brown)
+        ]
+    }
+    
     static let primary = hex("DDEEDD")
     static let secondary = hex("7BC678") 
     static let accent = hex("FE7648")

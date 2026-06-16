@@ -13,6 +13,9 @@ struct SettingsView: View {
     @State private var trackingMode: TrackingMode
     @State private var targetQuarters: Int
     @State private var quarterLength: Int
+    @State private var lowTimeColor: String
+    @State private var mediumTimeColor: String
+    @State private var highTimeColor: String
     @State private var showingTerms = false
     @State private var showingPrivacy = false
 
@@ -21,12 +24,17 @@ struct SettingsView: View {
         _trackingMode = State(initialValue: GameManager.shared.settings.trackingMode)
         _targetQuarters = State(initialValue: GameManager.shared.settings.targetQuartersPerPlayer)
         _quarterLength = State(initialValue: GameManager.shared.settings.quarterLengthMinutes)
+        _lowTimeColor = State(initialValue: GameManager.shared.settings.lowTimeColor)
+        _mediumTimeColor = State(initialValue: GameManager.shared.settings.mediumTimeColor)
+        _highTimeColor = State(initialValue: GameManager.shared.settings.highTimeColor)
     }
 
     var body: some View {
         NavigationView {
             VStack {
-                Section(header: Text("Game Settings").themedForeground()) {
+                Section(header: Text("Game Settings")
+                    .font(.title)
+                    .themedForeground()) {
                     // Tracking Mode Picker
                     HStack {
                         Text("Tracking Mode").themedForeground()
@@ -93,7 +101,7 @@ struct SettingsView: View {
                                     .cornerRadius(8)
                                     .onChange(of: quarterLength) { oldValue, newValue in
                                         // Ensure value is between 1 and 12
-                                        let validValue = min(max(newValue ?? 8, 1), 12)
+                                        let validValue = min(max(newValue, 1), 12)
                                         if validValue != quarterLength {
                                             quarterLength = validValue
                                         }
@@ -103,6 +111,67 @@ struct SettingsView: View {
                                 Text("minutes")
                                     .foregroundColor(Theme.text)
                             }
+                        }
+                    }
+                }
+                .padding()
+                
+                Section(header: Text("Color Settings")
+                    .font(.title)
+                    .themedForeground()) {
+                    VStack(spacing: 16) {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Below Target").themedForeground()
+                                Text("Less than 50% played")
+                                    .font(.caption)
+                                    .foregroundColor(Theme.text.opacity(0.6))
+                            }
+                            Spacer()
+                            ColorPicker("", selection: Binding(
+                                get: { Theme.colorFromString(lowTimeColor) },
+                                set: { newColor in
+                                    lowTimeColor = Theme.hexString(from: newColor)
+                                    updateSettings()
+                                }
+                            ))
+                            .labelsHidden()
+                        }
+                        
+                        HStack {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Approaching Target").themedForeground()
+                                Text("50-99% played")
+                                    .font(.caption)
+                                    .foregroundColor(Theme.text.opacity(0.6))
+                            }
+                            Spacer()
+                            ColorPicker("", selection: Binding(
+                                get: { Theme.colorFromString(mediumTimeColor) },
+                                set: { newColor in
+                                    mediumTimeColor = Theme.hexString(from: newColor)
+                                    updateSettings()
+                                }
+                            ))
+                            .labelsHidden()
+                        }
+                        
+                        HStack {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Target Met").themedForeground()
+                                Text("100% or more played")
+                                    .font(.caption)
+                                    .foregroundColor(Theme.text.opacity(0.6))
+                            }
+                            Spacer()
+                            ColorPicker("", selection: Binding(
+                                get: { Theme.colorFromString(highTimeColor) },
+                                set: { newColor in
+                                    highTimeColor = Theme.hexString(from: newColor)
+                                    updateSettings()
+                                }
+                            ))
+                            .labelsHidden()
                         }
                     }
                 }
@@ -125,7 +194,6 @@ struct SettingsView: View {
                 
                 Spacer()
             }
-            .navigationTitle("Settings")
             .themedBackground()
             .sheet(isPresented: $showingTerms) {
                 NavigationView {
@@ -142,6 +210,7 @@ struct SettingsView: View {
                 }
             }
         }
+        .navigationViewStyle(StackNavigationViewStyle())
     }
 
     private func updateSettings() {
@@ -150,7 +219,41 @@ struct SettingsView: View {
         newSettings.trackingMode = trackingMode
         newSettings.targetQuartersPerPlayer = targetQuarters
         newSettings.quarterLengthMinutes = quarterLength
+        newSettings.lowTimeColor = lowTimeColor
+        newSettings.mediumTimeColor = mediumTimeColor
+        newSettings.highTimeColor = highTimeColor
         gameManager.updateSettings(newSettings)
+    }
+    
+    private func colorNameFromColor(_ color: Color) -> String {
+        // Find the closest matching color name from available colors
+        for (name, availableColor) in Theme.availableColors() {
+            if colorsAreEqual(color, availableColor) {
+                return name
+            }
+        }
+        return "green" // Default fallback
+    }
+    
+    private func colorsAreEqual(_ color1: Color, _ color2: Color) -> Bool {
+        let tolerance: CGFloat = 0.1
+        
+        #if canImport(UIKit)
+        let uiColor1 = UIColor(color1)
+        let uiColor2 = UIColor(color2)
+        
+        var r1: CGFloat = 0, g1: CGFloat = 0, b1: CGFloat = 0, a1: CGFloat = 0
+        var r2: CGFloat = 0, g2: CGFloat = 0, b2: CGFloat = 0, a2: CGFloat = 0
+        
+        uiColor1.getRed(&r1, green: &g1, blue: &b1, alpha: &a1)
+        uiColor2.getRed(&r2, green: &g2, blue: &b2, alpha: &a2)
+        
+        return abs(r1 - r2) < tolerance && 
+               abs(g1 - g2) < tolerance && 
+               abs(b1 - b2) < tolerance
+        #else
+        return false
+        #endif
     }
 }
 

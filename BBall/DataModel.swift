@@ -12,6 +12,13 @@ enum TrackingMode: String, Codable {
     case quarters
 }
 
+struct ScoringEvent: Codable, Equatable {
+    let playerID: UUID
+    let points: Int
+    let timestamp: Date
+    let quarter: Int?  // For quarter-based games
+}
+
 struct GameData: Identifiable, Codable, Equatable, Hashable {
     let id: UUID
     var playerIDs: [UUID]
@@ -26,18 +33,24 @@ struct GameData: Identifiable, Codable, Equatable, Hashable {
     var quarterParticipation: [UUID: Set<Int>] = [:]
     var trackingMode: TrackingMode
     var playerPoints: [UUID: Int] = [:]
+    var scoringHistory: [ScoringEvent] = []
+    var currentQuarter: Int = 1  // Added property with default value
 
     init(from playerIDs: [UUID], trackingMode: TrackingMode) {
         self.id = UUID()
         self.playerIDs = playerIDs
         self.selectedPlayerIDs = []
         self.gameStartTime = nil
+        self.endTime = nil
         self.totalElapsedTime = 0
+        self.isPaused = true
         self.playtimes = [:]
         self.playerEntryTimes = [:]
-        self.quarterParticipation = Dictionary(uniqueKeysWithValues: playerIDs.map { ($0, Set<Int>()) })
+        self.playerPoints = [:]
+        self.scoringHistory = []
+        self.quarterParticipation = [:]
         self.trackingMode = trackingMode
-        self.playerPoints = Dictionary(uniqueKeysWithValues: playerIDs.map { ($0, 0) })
+        self.currentQuarter = 1
     }
 
     static func == (lhs: GameData, rhs: GameData) -> Bool {
@@ -53,7 +66,9 @@ struct GameData: Identifiable, Codable, Equatable, Hashable {
                lhs.playerPlayTimes == rhs.playerPlayTimes &&
                lhs.quarterParticipation == rhs.quarterParticipation &&
                lhs.trackingMode == rhs.trackingMode &&
-               lhs.playerPoints == rhs.playerPoints
+               lhs.playerPoints == rhs.playerPoints &&
+               lhs.scoringHistory == rhs.scoringHistory &&
+               lhs.currentQuarter == rhs.currentQuarter
     }
 
     func hash(into hasher: inout Hasher) {
@@ -88,12 +103,18 @@ struct Settings: Codable {
     var trackingMode: TrackingMode
     var targetQuartersPerPlayer: Int
     var quarterLengthMinutes: Int
+    var lowTimeColor: String  // Hex color for play time < target/2 or quarters < target/2
+    var mediumTimeColor: String  // Hex color for play time >= target/2 but < target or quarters >= target/2 but < target
+    var highTimeColor: String  // Hex color for play time >= target or quarters >= target
 
     init() {
         targetPlaytime = 120
         trackingMode = .time
         targetQuartersPerPlayer = 2
         quarterLengthMinutes = 8
+        lowTimeColor = "#00FF00"  // Green
+        mediumTimeColor = "#FFFF00"  // Yellow
+        highTimeColor = "#FF0000"  // Red
         print("DEBUG: Settings initialized with target \(targetQuartersPerPlayer) quarters per player")
     }
 }

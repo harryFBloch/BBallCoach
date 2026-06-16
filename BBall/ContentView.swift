@@ -14,6 +14,10 @@ struct ContentView: View {
     @State private var selectedTab = 0
     @State private var showingAddPlayer = false
     @State private var shouldShowReview = false
+    @State private var showOnboarding = false
+    @State private var triggerAddPlayerAfterOnboarding = false
+    @State private var showPaywallAfterOnboarding = false
+    @State private var showPaywall = false
     @AppStorage("targetPlaytime") private var targetPlaytime: TimeInterval = 120
 
     private func shouldAskForReview() {
@@ -27,50 +31,58 @@ struct ContentView: View {
     }
 
     var body: some View {
-        TabView(selection: $selectedTab) {
-            NavigationView {
-                PlayerListView(showingAddPlayer: $showingAddPlayer)
-            }
-            .navigationViewStyle(StackNavigationViewStyle())
-            .tabItem {
-                Image(systemName: "person.3")
-                Text("Players")
-            }
-            .tag(0)
-
-            NavigationView {
-                GameListView()
-            }
-            .navigationViewStyle(StackNavigationViewStyle())
-            .tabItem {
-                Image(systemName: "basketball")
-                Text("Games")
-            }
-            .tag(1)
-
-            StatsView(gameManager: gameManager)
-                .tabItem {
-                    Image(systemName: "chart.bar")
-                    Text("Stats")
+        CustomTabView(selectedTab: $selectedTab) {
+            ZStack {
+                switch selectedTab {
+                case 0:
+                    NavigationView {
+                        PlayerListView(showingAddPlayer: $showingAddPlayer)
+                    }
+                    .navigationViewStyle(StackNavigationViewStyle())
+                case 1:
+                    NavigationView {
+                        GameListView()
+                    }
+                    .navigationViewStyle(StackNavigationViewStyle())
+                case 2:
+                    StatsView(gameManager: gameManager)
+                case 3:
+                    NavigationView {
+                        SettingsView()
+                    }
+                    .navigationViewStyle(StackNavigationViewStyle())
+                default:
+                    EmptyView()
                 }
-                .tag(2)
-
-            SettingsView()
-                .tabItem {
-                    Image(systemName: "gear")
-                    Text("Settings")
-                }
-                .tag(3)
-                .navigationViewStyle(StackNavigationViewStyle())
-            
+            }
         }
+        .background(Theme.primary)
         .accentColor(Theme.accent)
         .sheet(isPresented: $showingAddPlayer) {
             AddPlayerView(gameManager: gameManager)
         }
+        .fullScreenCover(isPresented: $showOnboarding) {
+            OnboardingView(gameManager: gameManager, isPresented: $showOnboarding, shouldTriggerAddPlayer: $triggerAddPlayerAfterOnboarding, shouldShowPaywall: $showPaywallAfterOnboarding)
+                .themedBackground()
+        }
         .onAppear {
             Theme.applyTheme()
             shouldAskForReview()
+            if !UserDefaults.standard.bool(forKey: "hasCompletedOnboarding") {
+                showOnboarding = true
+            }
+        }
+        .onChange(of: showPaywallAfterOnboarding) { _, newValue in
+            if newValue {
+                selectedTab = 0
+                showOnboarding = false  // Close onboarding when paywall is shown
+                UserDefaults.standard.set(true, forKey: "hasCompletedOnboarding")
+                showPaywallAfterOnboarding = false
+                showPaywall = true  // Show the paywall
+            }
+        }
+        .sheet(isPresented: $showPaywall) {
+            Paywall()
         }
         
         ReviewAlertView(isShowing: $shouldShowReview)
@@ -78,29 +90,6 @@ struct ContentView: View {
 }
 
 
-struct AddPlayerView: View {
-    @ObservedObject var gameManager: GameManager
-    @State private var newPlayerName = ""
-    @Environment(\.presentationMode) var presentationMode
-
-    var body: some View {
-        NavigationView {
-            Form {
-                TextField("Player Name", text: $newPlayerName)
-                Button("Add Player") {
-                    if !newPlayerName.isEmpty {
-                        gameManager.addPlayer(Player(name: newPlayerName))
-                        presentationMode.wrappedValue.dismiss()
-                    }
-                }
-            }
-            .navigationTitle("Add New Player")
-            .navigationBarItems(trailing: Button("Cancel") {
-                presentationMode.wrappedValue.dismiss()
-            })
-        }
-    }
-}
 
 #Preview {
     ContentView()

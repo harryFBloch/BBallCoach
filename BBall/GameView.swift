@@ -43,6 +43,8 @@ struct GameView: View {
                 Button(action: { 
                     if currentQuarter > 1 {
                         currentQuarter -= 1
+                        gameManager.setCurrentQuarter(currentQuarter)
+                        print("DEBUG: Quarter decreased to \(currentQuarter)")
                     }
                 }) {
                     Image(systemName: "chevron.left")
@@ -56,6 +58,8 @@ struct GameView: View {
                     if currentQuarter < 4 {
                         recordCurrentQuarterParticipation()
                         currentQuarter += 1
+                        gameManager.setCurrentQuarter(currentQuarter)
+                        print("DEBUG: Quarter increased to \(currentQuarter)")
                     }
                 }) {
                     Image(systemName: "chevron.right")
@@ -65,9 +69,9 @@ struct GameView: View {
             .padding()
         }
         .onAppear {
-            if currentQuarter > 4 {
-                currentQuarter = 1
-            }
+            // Initialize the current quarter from GameManager
+            currentQuarter = gameManager.getCurrentQuarter()
+            print("DEBUG: Quarter controls appeared, current quarter: \(currentQuarter)")
         }
     }
 
@@ -96,6 +100,8 @@ struct GameView: View {
                             } else {
                                 recordCurrentQuarterParticipation()
                                 currentQuarter += 1
+                                gameManager.setCurrentQuarter(currentQuarter)
+                                print("DEBUG: Next Quarter button pressed - new quarter: \(currentQuarter)")
                             }
                         }) {
                             Text(currentQuarter >= 4 ? "End Game" : "Next Quarter")
@@ -510,9 +516,18 @@ struct TimeBasedPlayerRow: View {
                         .font(.caption)
                         .fontWeight(.bold)
                         .foregroundColor(playerColor)
+                        .shadow(color: .black.opacity(0.5), radius: 2, x: 1, y: 1)
                     Spacer()
-                    Text(formatTime(gameManager.currentPlayTime(for: player, in: game)))
-                        .foregroundColor(playerColor)
+                    VStack{
+                        Text(formatTime(gameManager.currentPlayTime(for: player, in: game)))
+                            .foregroundColor(playerColor)
+                            .shadow(color: .black.opacity(0.5), radius: 2, x: 1, y: 1)
+                        if gameManager.premiumUser {
+                            Text("\(gameManager.getPoints(for: player.id, in: game))pts")
+                                .font(.caption)
+                                .foregroundColor(Theme.text)
+                        }
+                    }
                 }
             }
             
@@ -521,9 +536,6 @@ struct TimeBasedPlayerRow: View {
                 HStack {
                     Spacer()
                     if gameManager.premiumUser {
-                        Text("\(gameManager.getPoints(for: player.id, in: game))pts")
-                            .font(.caption)
-                            .foregroundColor(Theme.text)
                         if isSubtractMode {
                             Button(action: {
                                 gameManager.addPoints(points: -2, for: player.id, in: game.id)
@@ -552,7 +564,7 @@ struct TimeBasedPlayerRow: View {
                             }) {
                                 Text("+2")
                                     .font(.caption)
-                                    .padding(6)
+                                    .padding(12)
                                     .background(Theme.accent)
                                     .foregroundColor(Theme.text)
                                     .cornerRadius(4)
@@ -563,7 +575,7 @@ struct TimeBasedPlayerRow: View {
                             }) {
                                 Text("+3")
                                     .font(.caption)
-                                    .padding(6)
+                                    .padding(12)
                                     .background(Theme.accent)
                                     .foregroundColor(Theme.text)
                                     .cornerRadius(4)
@@ -599,11 +611,11 @@ struct TimeBasedPlayerRow: View {
         let targetTime = gameManager.settings.targetPlaytime
         
         if playTime >= targetTime {
-            return .red
+            return Theme.colorFromString(gameManager.settings.highTimeColor)
         } else if playTime >= targetTime / 2 {
-            return .yellow
+            return Theme.colorFromString(gameManager.settings.mediumTimeColor)
         } else {
-            return .green
+            return Theme.colorFromString(gameManager.settings.lowTimeColor)
         }
     }
 
@@ -631,6 +643,7 @@ struct QuarterBasedPlayerRow: View {
                     Text(player.name)
                         .font(.subheadline)
                         .foregroundColor(playerColor)
+                        .shadow(color: .black.opacity(0.5), radius: 2, x: 1, y: 1)
                     
                     Spacer()
                     
@@ -743,14 +756,12 @@ struct QuarterBasedPlayerRow: View {
         let quarters = quartersPlayed
         let targetQuarters = gameManager.settings.targetQuartersPerPlayer
         
-        if quarters == 0 {
-            return .red
-        } else if quarters >= targetQuarters {
-            return .green
+        if quarters >= targetQuarters {
+            return Theme.colorFromString(gameManager.settings.highTimeColor)
         } else if quarters >= targetQuarters / 2 {
-            return .yellow
+            return Theme.colorFromString(gameManager.settings.mediumTimeColor)
         } else {
-            return .red
+            return Theme.colorFromString(gameManager.settings.lowTimeColor)
         }
     }
 }
@@ -769,7 +780,7 @@ struct AnimatedDigit: View {
         }
         .offset(y: offset)
         .clipped()
-        .onChange(of: digit) { _ in
+        .onChange(of: digit) { oldValue, newValue in
             withAnimation(.easeInOut(duration: duration)) {
                 offset = -32 // Adjust this value based on your font size
             }

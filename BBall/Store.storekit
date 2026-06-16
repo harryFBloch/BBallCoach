@@ -18,9 +18,13 @@
   ],
   "settings" : {
     "_applicationInternalID" : "6673910020",
+    "_compatibilityTimeRate" : {
+      "3" : 6,
+      "5" : 1004
+    },
     "_developerTeamID" : "TYJQRQBVB6",
     "_failTransactionsEnabled" : false,
-    "_lastSynchronizedDate" : 757955863.02226603,
+    "_lastSynchronizedDate" : 762100330.83034003,
     "_locale" : "en_US",
     "_storefront" : "USA",
     "_storeKitErrors" : [
@@ -69,7 +73,8 @@
         "enabled" : false,
         "name" : "Offer Code Redeem Sheet"
       }
-    ]
+    ],
+    "_timeRate" : 1005
   },
   "subscriptionGroups" : [
     {
@@ -114,11 +119,16 @@
           "codeOffers" : [
 
           ],
-          "displayPrice" : "24.99",
+          "displayPrice" : "12.99",
           "familyShareable" : false,
           "groupNumber" : 2,
           "internalID" : "6740243211",
-          "introductoryOffer" : null,
+          "introductoryOffer" : {
+            "internalID" : "342E73A8",
+            "numberOfPeriods" : 1,
+            "paymentMode" : "free",
+            "subscriptionPeriod" : "P3D"
+          },
           "localizations" : [
             {
               "description" : "Unlock Scoring For Players",

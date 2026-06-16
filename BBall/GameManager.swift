@@ -17,10 +17,12 @@ class GameManager: ObservableObject {
     private let gamesKey = "savedGames"
     private let playersKey = "savedPlayers"
     private let settingsKey = "savedSettings"
+    private let purchaseManager: PurchaseManager
     
     // Add a preview-only initializer
     init(preview: Bool = false) {
         self.settings = Settings()
+        self.purchaseManager = PurchaseManager()  // This will automatically check purchases on init
         if !preview {
             loadSettings()
             loadPlayers()
@@ -313,6 +315,19 @@ class GameManager: ObservableObject {
     }
 
     func endGame(for game: inout GameData) {
+        // If in quarters mode, record participation for the current quarter before ending
+        if game.trackingMode == .quarters {
+            // Record participation for the final quarter
+            for playerID in game.selectedPlayerIDs {
+                game.quarterParticipation[playerID, default: []].insert(getCurrentQuarter())
+            }
+        }
+        
+        // Update total elapsed time before ending the game
+        if !game.isPaused && game.gameStartTime != nil {
+            game.totalElapsedTime += Date().timeIntervalSince(game.gameStartTime!)
+        }
+        
         game.endTime = Date()
         game.isPaused = true
         game.gameStartTime = nil
@@ -341,14 +356,52 @@ class GameManager: ObservableObject {
         }
     }
     
-    // Add points for a player in a game
-    func addPoints(points: Int, for playerID: UUID, in gameID: UUID) {
-        if let gameIndex = games.firstIndex(where: { $0.id == gameID }) {
-            var game = games[gameIndex]
-            game.playerPoints[playerID, default: 0] += points
-            games[gameIndex] = game
-            saveGames()
-            objectWillChange.send()
+    // Track the current quarter as a property
+    private var currentQuarter: Int = 1 {
+        didSet {
+            print("DEBUG: Quarter property changed from \(oldValue) to \(currentQuarter)")
+            // Ensure quarter stays within valid range
+            if currentQuarter < 1 {
+                currentQuarter = 1
+            } else if currentQuarter > 4 {
+                currentQuarter = 4
+            }
+            
+            // Update the current game's quarter and record participation for the previous quarter
+            if let gameIndex = games.firstIndex(where: { !$0.isPaused && $0.endTime == nil }) {
+                var game = games[gameIndex]
+                
+                // Record participation for the previous quarter
+                for playerID in game.selectedPlayerIDs {
+                    game.quarterParticipation[playerID, default: []].insert(oldValue)
+                }
+                
+                game.currentQuarter = currentQuarter
+                games[gameIndex] = game
+                saveGames()
+                print("DEBUG: Updated game \(game.id) with new quarter: \(currentQuarter)")
+            }
+        }
+    }
+    
+    public func getCurrentQuarter() -> Int {
+        // Get quarter from current game if available
+        if let game = games.first(where: { !$0.isPaused && $0.endTime == nil }) {
+            currentQuarter = game.currentQuarter
+            print("DEBUG: Getting current quarter from game: \(currentQuarter)")
+        } else {
+            print("DEBUG: Getting current quarter from manager: \(currentQuarter)")
+        }
+        return currentQuarter
+    }
+    
+    func setCurrentQuarter(_ quarter: Int) {
+        print("DEBUG: Setting current quarter from \(currentQuarter) to \(quarter)")
+        if quarter >= 1 && quarter <= 4 {
+            currentQuarter = quarter
+            objectWillChange.send()  // Notify observers that the quarter changed
+        } else {
+            print("DEBUG: Attempted to set invalid quarter: \(quarter)")
         }
     }
     
@@ -364,10 +417,55 @@ class GameManager: ObservableObject {
         }
         return 0
     }
+    
+    // Add points for a player in a game
+    func addPoints(points: Int, for playerID: UUID, in gameID: UUID) {
+        if let gameIndex = games.firstIndex(where: { $0.id == gameID }) {
+            var game = games[gameIndex]
+            
+            // Update total points
+            game.playerPoints[playerID, default: 0] += points
+            
+            // Create and add scoring event using the current quarter from the game manager
+            let quarter = game.trackingMode == .quarters ? getCurrentQuarter() : nil
+            print("DEBUG: Adding points - Quarter: \(String(describing: quarter)), Points: \(points), Player: \(playerID)")
+            
+            // Use the current elapsed time from the game
+            let timestamp: Date
+            if let gameStart = game.gameStartTime {
+                // For active games, calculate timestamp based on elapsed time
+                let currentElapsed = currentElapsedTime(for: game)
+                timestamp = gameStart.addingTimeInterval(currentElapsed)
+                print("DEBUG: Adding points - Game in progress - Start: \(gameStart), Elapsed: \(currentElapsed), Timestamp: \(timestamp)")
+            } else if let gameEnd = game.endTime {
+                // For ended games, calculate relative to end time
+                timestamp = gameEnd.addingTimeInterval(-game.totalElapsedTime)
+                print("DEBUG: Adding points - Game ended - End: \(gameEnd), Total elapsed: \(game.totalElapsedTime), Timestamp: \(timestamp)")
+            } else {
+                timestamp = Date()
+                print("DEBUG: Adding points - No game time info - Using current time: \(timestamp)")
+            }
+            
+            let scoringEvent = ScoringEvent(
+                playerID: playerID,
+                points: points,
+                timestamp: timestamp,
+                quarter: quarter
+            )
+            game.scoringHistory.append(scoringEvent)
+            print("DEBUG: Scoring history now has \(game.scoringHistory.count) events")
+            print("DEBUG: Latest event - Quarter: \(String(describing: scoringEvent.quarter)), Points: \(scoringEvent.points)")
+            
+            games[gameIndex] = game
+            saveGames()
+            objectWillChange.send()
+        }
+    }
 }
 
 extension GameManager {
     func generateDummyData() {
+        #if DEBUG
         // Clear existing data
         games.removeAll()
         players.removeAll()
@@ -410,8 +508,42 @@ extension GameManager {
                 let playTimeMinutes = game.playtimes[playerID]! / 60
                 let basePoints = Int(playTimeMinutes / 3) // On average, a point every 3 minutes
                 let pointsVariation = Int.random(in: -2...4) // Add some randomness
-                game.playerPoints[playerID] = max(0, basePoints + pointsVariation)
+                let totalPoints = max(0, basePoints + pointsVariation)
+                game.playerPoints[playerID] = totalPoints
+                
+                // Distribute points across the game duration as scoring events
+                var remainingPoints = totalPoints
+                var lastEventTime: TimeInterval = 0 // Track the last event time to ensure chronological order
+                
+                while remainingPoints > 0 {
+                    let points = min(remainingPoints, Int.random(in: 1...3))
+                    remainingPoints -= points
+                    
+                    // Calculate a timestamp that's after the last event but within the game duration
+                    let minTime = lastEventTime
+                    let maxTime = game.totalElapsedTime - 60 // Leave some buffer at the end
+                    
+                    // Ensure we have a valid range
+                    let eventTime: TimeInterval
+                    if minTime >= maxTime {
+                        eventTime = minTime
+                    } else {
+                        eventTime = Double.random(in: minTime...maxTime)
+                    }
+                    lastEventTime = eventTime + 30 // Ensure at least 30 seconds between events
+                    
+                    let scoringEvent = ScoringEvent(
+                        playerID: playerID,
+                        points: points,
+                        timestamp: gameDate.addingTimeInterval(eventTime),
+                        quarter: nil
+                    )
+                    game.scoringHistory.append(scoringEvent)
+                }
             }
+            
+            // Sort scoring history chronologically
+            game.scoringHistory.sort { $0.timestamp < $1.timestamp }
             
             games.append(game)
             
@@ -429,5 +561,8 @@ extension GameManager {
         
         // Notify observers of the change
         objectWillChange.send()
+        #else
+        print("Dummy data generation is only available in debug builds")
+        #endif
     }
 }

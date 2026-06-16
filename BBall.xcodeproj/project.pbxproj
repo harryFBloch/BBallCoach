@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		18D2B1532D6CD3B60094F198 /* CustomTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18D2B1522D6CD3B60094F198 /* CustomTabView.swift */; };
 		18E3307B2D2C72C500161689 /* Paywall.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18E3307A2D2C72C500161689 /* Paywall.swift */; };
 		18E3307D2D2D7D1200161689 /* Store.storekit in Resources */ = {isa = PBXBuildFile; fileRef = 18E3307C2D2D7D1200161689 /* Store.storekit */; };
 		18ED85712C7D0185009C1B77 /* BBallApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18ED85702C7D0185009C1B77 /* BBallApp.swift */; };
@@ -26,6 +27,9 @@
 		18ED85AB2C8A295E009C1B77 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18ED85AA2C8A295E009C1B77 /* Theme.swift */; };
 		18ED85AD2C8F2E7A009C1B77 /* TermsAndPrivacy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18ED85AC2C8F2E7A009C1B77 /* TermsAndPrivacy.swift */; };
 		18ED85AF2C8F3A6B009C1B77 /* ReviewAlertView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18ED85AE2C8F3A6B009C1B77 /* ReviewAlertView.swift */; };
+		18FFF0012D8A000000000001 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18FFF0002D8A000000000001 /* OnboardingView.swift */; };
+		18FFF0032D8A000000000001 /* OnboardingAddPlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18FFF0022D8A000000000001 /* OnboardingAddPlayerView.swift */; };
+		18FFF0052D8A000000000001 /* AddPlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18FFF0042D8A000000000001 /* AddPlayerView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -46,6 +50,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		18D2B1522D6CD3B60094F198 /* CustomTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CustomTabView.swift; sourceTree = "<group>"; };
 		18E3307A2D2C72C500161689 /* Paywall.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Paywall.swift; sourceTree = "<group>"; };
 		18E3307C2D2D7D1200161689 /* Store.storekit */ = {isa = PBXFileReference; lastKnownFileType = text; path = Store.storekit; sourceTree = "<group>"; };
 		18ED856D2C7D0185009C1B77 /* BBall.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = BBall.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -68,6 +73,9 @@
 		18ED85AC2C8F2E7A009C1B77 /* TermsAndPrivacy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TermsAndPrivacy.swift; sourceTree = "<group>"; };
 		18ED85AE2C8F3A6B009C1B77 /* ReviewAlertView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewAlertView.swift; sourceTree = "<group>"; };
 		18ED85B02C94ABB1009C1B77 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		18FFF0002D8A000000000001 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
+		18FFF0022D8A000000000001 /* OnboardingAddPlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingAddPlayerView.swift; sourceTree = "<group>"; };
+		18FFF0042D8A000000000001 /* AddPlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddPlayerView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -124,6 +132,9 @@
 				18ED85B02C94ABB1009C1B77 /* Info.plist */,
 				18ED85702C7D0185009C1B77 /* BBallApp.swift */,
 				18ED85722C7D0185009C1B77 /* ContentView.swift */,
+				18FFF0002D8A000000000001 /* OnboardingView.swift */,
+				18FFF0022D8A000000000001 /* OnboardingAddPlayerView.swift */,
+				18FFF0042D8A000000000001 /* AddPlayerView.swift */,
 				18ED85742C7D0187009C1B77 /* Assets.xcassets */,
 				18ED85762C7D0187009C1B77 /* Preview Content */,
 				18ED859A2C7F61BD009C1B77 /* SettingsView.swift */,
@@ -132,6 +143,7 @@
 				18ED85A42C8105DD009C1B77 /* DataModel.swift */,
 				18ED85A62C8122F1009C1B77 /* GameView.swift */,
 				18ED85A82C82200B009C1B77 /* ListViews.swift */,
+				18D2B1522D6CD3B60094F198 /* CustomTabView.swift */,
 				18ED85AA2C8A295E009C1B77 /* Theme.swift */,
 				18ED85AC2C8F2E7A009C1B77 /* TermsAndPrivacy.swift */,
 				18ED85AE2C8F3A6B009C1B77 /* ReviewAlertView.swift */,
@@ -314,6 +326,10 @@
 				18ED85AD2C8F2E7A009C1B77 /* TermsAndPrivacy.swift in Sources */,
 				18ED859B2C7F61BE009C1B77 /* SettingsView.swift in Sources */,
 				18ED85732C7D0185009C1B77 /* ContentView.swift in Sources */,
+				18FFF0012D8A000000000001 /* OnboardingView.swift in Sources */,
+				18FFF0032D8A000000000001 /* OnboardingAddPlayerView.swift in Sources */,
+				18FFF0052D8A000000000001 /* AddPlayerView.swift in Sources */,
+				18D2B1532D6CD3B60094F198 /* CustomTabView.swift in Sources */,
 				18ED85712C7D0185009C1B77 /* BBallApp.swift in Sources */,
 				18ED85A92C82200B009C1B77 /* ListViews.swift in Sources */,
 				18ED85A32C7FBB63009C1B77 /* GameManager.swift in Sources */,
@@ -496,7 +512,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.4;
+				MARKETING_VERSION = 1.8;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.hfb.basketball-coach";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -525,7 +541,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.4;
+				MARKETING_VERSION = 1.8;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.hfb.basketball-coach";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
